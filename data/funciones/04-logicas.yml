@@ -1,0 +1,229 @@
+categoria: Lógicas y condicionales
+slug: logicas
+descripcion: >-
+  Toman decisiones: si se cumple una condición, devuelven un resultado; si no, otro.
+  Base de segmentaciones, semáforos y banderas.
+funciones:
+
+  - nombre: IF
+    sesiones: [3, 7]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Evalúa una condición y devuelve un valor si es verdadera y otro si es falsa.
+    sintaxis: |
+      IF(<condición>, <valor_si_verdadero> [, <valor_si_falso>])
+    parametros: |
+      - **condición**: expresión que da VERDADERO/FALSO.
+      - **valor_si_falso**: si se omite, devuelve BLANK.
+    como_funciona: >-
+      Solo evalúa la rama que corresponde (evaluación perezosa), lo que evita errores en la otra rama.
+    cuando_no_funciona: |
+      - Si las dos ramas devuelven tipos distintos (número y texto), el resultado será de tipo variante y puede fallar en gráficos.
+      - Muchos IF anidados se vuelven ilegibles: usar SWITCH(TRUE(), ...).
+    ejemplo: |
+      Estado Meta = IF([Ventas Totales] >= [Meta], "Cumplida", "Pendiente")
+    resultado: >-
+      Texto según el cumplimiento de cada vendedor o mes.
+    relacionadas: [SWITCH, IF.EAGER, IFERROR]
+
+  - nombre: IF.EAGER
+    sesiones: []
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Igual que IF pero evalúa ambas ramas antes de decidir.
+    sintaxis: |
+      IF.EAGER(<condición>, <valor_si_verdadero> [, <valor_si_falso>])
+    parametros: |
+      - Igual que IF.
+    como_funciona: >-
+      En algunos modelos produce un plan de consulta más eficiente cuando ambas ramas comparten cálculos.
+    cuando_no_funciona: |
+      - Si una rama produce error (por ejemplo, divide por cero), el error aparece aunque esa rama no se elija.
+    ejemplo: |
+      Ventas Ajustadas = IF.EAGER([Ventas Totales] > 0, [Ventas Totales] * 1.1, [Ventas Totales])
+    resultado: >-
+      Mismo resultado que IF; diferencia solo de rendimiento (medir en DAX Studio).
+    relacionadas: [IF]
+
+  - nombre: SWITCH
+    sesiones: [3, 7]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Compara una expresión contra una lista de valores y devuelve el resultado del primero que coincida.
+    sintaxis: |
+      SWITCH(<expresión>, <valor1>, <resultado1> [, <valor2>, <resultado2>, ...] [, <otro_caso>])
+
+      -- Patrón para rangos
+      SWITCH(TRUE(), <condición1>, <resultado1>, <condición2>, <resultado2>, <otro_caso>)
+    parametros: |
+      - **expresión**: lo que se compara.
+      - **valor / resultado**: pares.
+      - **otro_caso**: resultado por defecto.
+    como_funciona: >-
+      Con `TRUE()` como expresión, evalúa condiciones en orden y se detiene en la primera verdadera; ideal para rangos.
+    cuando_no_funciona: |
+      - El orden importa: si la primera condición es `> 0`, nunca llegará a `> 1000`.
+      - Todos los resultados deberían ser del mismo tipo.
+    ejemplo: |
+      Rango Cliente =
+      SWITCH(TRUE(),
+          [Ventas Totales] >= 10000000, "A",
+          [Ventas Totales] >= 3000000,  "B",
+          "C")
+    resultado: >-
+      Clasificación ABC de clientes.
+    relacionadas: [IF, TRUE]
+
+  - nombre: AND
+    sesiones: [3]
+    nivel: Básico
+    retorna: Booleano
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      VERDADERO si las dos condiciones son verdaderas.
+    sintaxis: |
+      AND(<condición1>, <condición2>)
+    parametros: |
+      - Exactamente dos condiciones.
+    como_funciona: >-
+      Equivale al operador `&&`.
+    cuando_no_funciona: |
+      - Con tres condiciones da error; usar `&&` o anidar AND.
+    ejemplo: |
+      Cliente Ideal = AND(Clientes[Edad] < 35, Clientes[Segmento] = "Empresa")
+    resultado: >-
+      VERDADERO/FALSO por cliente.
+    relacionadas: [OR, NOT, Operadores DAX]
+
+  - nombre: OR
+    sesiones: [3]
+    nivel: Básico
+    retorna: Booleano
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      VERDADERO si al menos una de las dos condiciones es verdadera.
+    sintaxis: |
+      OR(<condición1>, <condición2>)
+    parametros: |
+      - Exactamente dos condiciones.
+    como_funciona: >-
+      Equivale al operador `||`.
+    cuando_no_funciona: |
+      - Con tres condiciones da error; usar `||` o IN.
+    ejemplo: |
+      Fin de Semana = OR(WEEKDAY(Calendario[Fecha], 2) = 6, WEEKDAY(Calendario[Fecha], 2) = 7)
+    resultado: >-
+      VERDADERO sábados y domingos.
+    relacionadas: [AND, IN, NOT]
+
+  - nombre: NOT
+    sesiones: [3]
+    nivel: Básico
+    retorna: Booleano
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Invierte un valor lógico.
+    sintaxis: |
+      NOT(<condición>)
+    parametros: |
+      - **condición**: expresión booleana.
+    como_funciona: >-
+      VERDADERO pasa a FALSO y viceversa. Muy usada como `NOT(ISBLANK(...))` o `NOT ... IN {...}`.
+    cuando_no_funciona: |
+      - NOT(BLANK()) devuelve VERDADERO, lo que puede sorprender.
+    ejemplo: |
+      Ventas Fuera de Bogotá =
+      CALCULATE([Ventas Totales], NOT Clientes[Ciudad] IN {"Bogotá"})
+    resultado: >-
+      Ventas de todas las ciudades excepto Bogotá.
+    relacionadas: [AND, OR, ISBLANK]
+
+  - nombre: IFERROR
+    sesiones: [3]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Devuelve un valor alterno si la expresión da error.
+    sintaxis: |
+      IFERROR(<expresión>, <valor_si_error>)
+    parametros: |
+      - **valor_si_error**: debe ser del mismo tipo que la expresión.
+    como_funciona: >-
+      Atrapa errores de conversión, división, búsqueda, etc.
+    cuando_no_funciona: |
+      - Esconde problemas de datos; y es más lenta que prevenir el error (por ejemplo DIVIDE en vez de IFERROR(a/b, 0)).
+    ejemplo: |
+      Año Seguro = IFERROR(VALUE(LEFT(Ventas[Periodo], 4)), BLANK())
+    resultado: >-
+      El año como número, o vacío si el periodo viene mal escrito.
+    relacionadas: [DIVIDE, ISERROR]
+
+  - nombre: COALESCE
+    sesiones: [3]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Devuelve el primer argumento que no esté vacío.
+    sintaxis: |
+      COALESCE(<expresión1>, <expresión2> [, ...])
+    parametros: |
+      - Dos o más expresiones del mismo tipo.
+    como_funciona: >-
+      Forma corta de `IF(ISBLANK(a), b, a)`. Muy usada para mostrar 0 en vez de vacío.
+    cuando_no_funciona: |
+      - Mostrar 0 hace que aparezcan todas las combinaciones vacías en tablas (por ejemplo, todos los productos en todos los meses).
+    ejemplo: |
+      Ventas Con Cero = COALESCE([Ventas Totales], 0)
+    resultado: >-
+      0 donde antes había celda vacía.
+    relacionadas: [BLANK, ISBLANK, IF]
+
+  - nombre: TRUE
+    sesiones: [3]
+    nivel: Básico
+    retorna: Booleano
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Devuelve el valor lógico VERDADERO.
+    sintaxis: |
+      TRUE()
+    parametros: |
+      - No tiene parámetros.
+    como_funciona: >-
+      Su uso más común es como primer argumento de SWITCH para evaluar rangos.
+    cuando_no_funciona: |
+      - Escribir `TRUE` sin paréntesis también funciona en DAX moderno, pero es mejor ser explícito.
+    ejemplo: |
+      Tramo = SWITCH(TRUE(), Clientes[Edad] < 25, "Joven", Clientes[Edad] < 60, "Adulto", "Mayor")
+    resultado: >-
+      Grupo etario por cliente.
+    relacionadas: [FALSE, SWITCH]
+
+  - nombre: FALSE
+    sesiones: []
+    nivel: Básico
+    retorna: Booleano
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Devuelve el valor lógico FALSO.
+    sintaxis: |
+      FALSE()
+    parametros: |
+      - No tiene parámetros.
+    como_funciona: >-
+      Para banderas o filtros fijos.
+    cuando_no_funciona: |
+      - No tiene casos de error comunes.
+    ejemplo: |
+      Activo Por Defecto = FALSE()
+    resultado: >-
+      FALSO en todas las filas.
+    relacionadas: [TRUE]

@@ -1,0 +1,720 @@
+categoria: Inteligencia de tiempo
+slug: inteligencia-tiempo
+descripcion: >-
+  Comparan y acumulan periodos (acumulado del año, mismo periodo del año anterior, móviles, saldos).
+  Todas necesitan una tabla calendario continua, relacionada con los hechos y marcada como tabla de fechas.
+funciones:
+
+  - nombre: TOTALYTD
+    sesiones: [4]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Acumulado desde el inicio del año hasta la fecha del contexto (Year To Date).
+    sintaxis: |
+      TOTALYTD(<expresión>, <columna_fechas> [, <filtro>] [, <fin_año>])
+    parametros: |
+      - **columna_fechas**: columna de la tabla calendario.
+      - **filtro**: filtro adicional opcional.
+      - **fin_año**: texto "mm-dd" para años fiscales, por ejemplo "06-30".
+    como_funciona: >-
+      Atajo de `CALCULATE(<expresión>, DATESYTD(<columna_fechas>))`.
+    cuando_no_funciona: |
+      - Si se usa la columna de fecha de la tabla de hechos en lugar del calendario, salta los días sin ventas y falla en algunos contextos.
+      - Si el calendario no tiene años completos, el acumulado se corta.
+    ejemplo: |
+      Ventas YTD = TOTALYTD([Ventas Totales], Calendario[Fecha])
+    resultado: >-
+      En marzo muestra enero + febrero + marzo.
+    relacionadas: [DATESYTD, TOTALQTD, TOTALMTD]
+
+  - nombre: TOTALQTD
+    sesiones: [4]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Acumulado desde el inicio del trimestre (Quarter To Date).
+    sintaxis: |
+      TOTALQTD(<expresión>, <columna_fechas> [, <filtro>])
+    parametros: |
+      - Igual que TOTALYTD, sin fin de año.
+    como_funciona: >-
+      Atajo de CALCULATE + DATESQTD.
+    cuando_no_funciona: |
+      - Mismos requisitos de calendario.
+    ejemplo: |
+      Ventas QTD = TOTALQTD([Ventas Totales], Calendario[Fecha])
+    resultado: >-
+      En mayo muestra abril + mayo.
+    relacionadas: [DATESQTD, TOTALYTD]
+
+  - nombre: TOTALMTD
+    sesiones: [4]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Acumulado desde el inicio del mes (Month To Date).
+    sintaxis: |
+      TOTALMTD(<expresión>, <columna_fechas> [, <filtro>])
+    parametros: |
+      - Igual que TOTALQTD.
+    como_funciona: >-
+      Útil a nivel diario.
+    cuando_no_funciona: |
+      - A nivel de mes completo da lo mismo que la medida normal.
+    ejemplo: |
+      Ventas MTD = TOTALMTD([Ventas Totales], Calendario[Fecha])
+    resultado: >-
+      El día 10 suma del 1 al 10 del mes.
+    relacionadas: [DATESMTD, TOTALYTD]
+
+  - nombre: DATESYTD
+    sesiones: [4]
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Medida]
+    que_es: >-
+      Devuelve la tabla de fechas desde el inicio del año hasta la última fecha del contexto.
+    sintaxis: |
+      DATESYTD(<columna_fechas> [, <fin_año>])
+    parametros: |
+      - **fin_año**: "mm-dd" para año fiscal.
+    como_funciona: >-
+      Se usa como filtro de CALCULATE; más flexible que TOTALYTD porque se combina con otros filtros.
+    cuando_no_funciona: |
+      - Por sí sola no es una medida: debe ir dentro de CALCULATE o de un iterador.
+    ejemplo: |
+      Margen YTD = CALCULATE([Margen Total], DATESYTD(Calendario[Fecha]))
+      Ventas YTD Fiscal = CALCULATE([Ventas Totales], DATESYTD(Calendario[Fecha], "06-30"))
+    resultado: >-
+      Margen acumulado del año; y acumulado de año fiscal julio-junio.
+    relacionadas: [TOTALYTD, DATESQTD, DATESMTD]
+
+  - nombre: DATESQTD
+    sesiones: [4]
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Medida]
+    que_es: >-
+      Fechas desde el inicio del trimestre hasta la última fecha del contexto.
+    sintaxis: |
+      DATESQTD(<columna_fechas>)
+    parametros: |
+      - **columna_fechas**: columna del calendario.
+    como_funciona: >-
+      Filtro para acumulados trimestrales.
+    cuando_no_funciona: |
+      - Igual que DATESYTD.
+    ejemplo: |
+      Costo QTD = CALCULATE([Costo Total], DATESQTD(Calendario[Fecha]))
+    resultado: >-
+      Costo acumulado del trimestre.
+    relacionadas: [DATESYTD, TOTALQTD]
+
+  - nombre: DATESMTD
+    sesiones: [4]
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Medida]
+    que_es: >-
+      Fechas desde el inicio del mes hasta la última fecha del contexto.
+    sintaxis: |
+      DATESMTD(<columna_fechas>)
+    parametros: |
+      - **columna_fechas**: columna del calendario.
+    como_funciona: >-
+      Filtro para acumulados mensuales.
+    cuando_no_funciona: |
+      - Igual que DATESYTD.
+    ejemplo: |
+      Unidades MTD = CALCULATE(SUM(Ventas[Cantidad]), DATESMTD(Calendario[Fecha]))
+    resultado: >-
+      Unidades acumuladas del mes.
+    relacionadas: [DATESYTD, TOTALMTD]
+
+  - nombre: SAMEPERIODLASTYEAR
+    sesiones: [4, 5]
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Medida]
+    que_es: >-
+      Desplaza las fechas del contexto exactamente un año atrás.
+    sintaxis: |
+      SAMEPERIODLASTYEAR(<columna_fechas>)
+    parametros: |
+      - **columna_fechas**: columna del calendario.
+    como_funciona: >-
+      Equivale a `DATEADD(<fechas>, -1, YEAR)`. Base de las comparaciones año contra año.
+    cuando_no_funciona: |
+      - Si el calendario no incluye el año anterior completo, el resultado queda vacío o incompleto.
+      - En el año en curso compara meses completos del año pasado contra meses parciales de este año (ver patrón de "fecha con datos").
+    ejemplo: |
+      Ventas AA = CALCULATE([Ventas Totales], SAMEPERIODLASTYEAR(Calendario[Fecha]))
+      Var % AA = DIVIDE([Ventas Totales] - [Ventas AA], [Ventas AA])
+    resultado: >-
+      Ventas del año anterior y crecimiento interanual.
+    relacionadas: [DATEADD, PARALLELPERIOD, PREVIOUSYEAR]
+
+  - nombre: DATEADD
+    sesiones: [4, 5]
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Medida]
+    que_es: >-
+      Desplaza las fechas del contexto un número de días, meses, trimestres o años.
+    sintaxis: |
+      DATEADD(<columna_fechas>, <número_intervalos>, <intervalo>)
+    parametros: |
+      - **número_intervalos**: negativo hacia atrás, positivo hacia adelante.
+      - **intervalo**: `DAY`, `MONTH`, `QUARTER`, `YEAR`.
+    como_funciona: >-
+      Mantiene la misma "forma" del periodo: si el contexto es un mes, devuelve el mes desplazado.
+    cuando_no_funciona: |
+      - Las fechas desplazadas deben existir en el calendario; si caen fuera, desaparecen.
+      - Requiere fechas continuas (no funciona bien sobre la columna de fecha de los hechos).
+    ejemplo: |
+      Ventas Mes Anterior = CALCULATE([Ventas Totales], DATEADD(Calendario[Fecha], -1, MONTH))
+    resultado: >-
+      En julio muestra las ventas de junio.
+    relacionadas: [SAMEPERIODLASTYEAR, PARALLELPERIOD, PREVIOUSMONTH]
+
+  - nombre: PARALLELPERIOD
+    sesiones: [5]
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Medida]
+    que_es: >-
+      Devuelve el periodo completo (mes, trimestre o año) desplazado n intervalos.
+    sintaxis: |
+      PARALLELPERIOD(<columna_fechas>, <número_intervalos>, <intervalo>)
+    parametros: |
+      - **intervalo**: `MONTH`, `QUARTER`, `YEAR`.
+    como_funciona: >-
+      A diferencia de DATEADD, siempre toma el periodo completo. Si el contexto es un día de marzo y el intervalo es YEAR -1, devuelve todo el año anterior.
+    cuando_no_funciona: |
+      - No sirve para comparar "hasta la misma fecha": para eso DATEADD o SAMEPERIODLASTYEAR.
+    ejemplo: |
+      Ventas Año Anterior Completo =
+      CALCULATE([Ventas Totales], PARALLELPERIOD(Calendario[Fecha], -1, YEAR))
+    resultado: >-
+      En cada mes de 2025 muestra el total de 2024.
+    relacionadas: [DATEADD, SAMEPERIODLASTYEAR]
+
+  - nombre: PREVIOUSMONTH
+    sesiones: [4, 5]
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Medida]
+    que_es: >-
+      Todas las fechas del mes anterior al primer día del contexto.
+    sintaxis: |
+      PREVIOUSMONTH(<columna_fechas>)
+    parametros: |
+      - **columna_fechas**: columna del calendario.
+    como_funciona: >-
+      Devuelve el mes anterior completo.
+    cuando_no_funciona: |
+      - A nivel de año devuelve diciembre del año anterior, no el año anterior.
+    ejemplo: |
+      Ventas MA = CALCULATE([Ventas Totales], PREVIOUSMONTH(Calendario[Fecha]))
+    resultado: >-
+      Ventas del mes anterior.
+    relacionadas: [NEXTMONTH, DATEADD, PREVIOUSQUARTER]
+
+  - nombre: PREVIOUSQUARTER
+    sesiones: [5]
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Medida]
+    que_es: >-
+      Todas las fechas del trimestre anterior.
+    sintaxis: |
+      PREVIOUSQUARTER(<columna_fechas>)
+    parametros: |
+      - **columna_fechas**: columna del calendario.
+    como_funciona: >-
+      Trimestre anterior completo.
+    cuando_no_funciona: |
+      - Igual que PREVIOUSMONTH.
+    ejemplo: |
+      Ventas TA = CALCULATE([Ventas Totales], PREVIOUSQUARTER(Calendario[Fecha]))
+    resultado: >-
+      Ventas del trimestre anterior.
+    relacionadas: [PREVIOUSMONTH, PREVIOUSYEAR]
+
+  - nombre: PREVIOUSYEAR
+    sesiones: [5]
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Medida]
+    que_es: >-
+      Todas las fechas del año anterior.
+    sintaxis: |
+      PREVIOUSYEAR(<columna_fechas> [, <fin_año>])
+    parametros: |
+      - **fin_año**: para años fiscales.
+    como_funciona: >-
+      Año anterior completo, sin importar el mes del contexto.
+    cuando_no_funciona: |
+      - No es "hasta la misma fecha"; para eso SAMEPERIODLASTYEAR.
+    ejemplo: |
+      Ventas Año Previo = CALCULATE([Ventas Totales], PREVIOUSYEAR(Calendario[Fecha]))
+    resultado: >-
+      Total del año anterior.
+    relacionadas: [SAMEPERIODLASTYEAR, PARALLELPERIOD]
+
+  - nombre: PREVIOUSDAY
+    sesiones: [5]
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Medida]
+    que_es: >-
+      El día anterior al primer día del contexto.
+    sintaxis: |
+      PREVIOUSDAY(<columna_fechas>)
+    parametros: |
+      - **columna_fechas**: columna del calendario.
+    como_funciona: >-
+      Útil para variaciones diarias (precios, saldos).
+    cuando_no_funciona: |
+      - Si el día anterior fue festivo sin datos, devuelve vacío; para "último día con datos" usar LASTNONBLANK.
+    ejemplo: |
+      Precio Ayer = CALCULATE(AVERAGE(Precios[Valor]), PREVIOUSDAY(Calendario[Fecha]))
+    resultado: >-
+      Precio del día anterior.
+    relacionadas: [NEXTDAY, LASTNONBLANK]
+
+  - nombre: NEXTMONTH
+    sesiones: [5]
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Medida]
+    que_es: >-
+      Todas las fechas del mes siguiente.
+    sintaxis: |
+      NEXTMONTH(<columna_fechas>)
+    parametros: |
+      - **columna_fechas**: columna del calendario.
+    como_funciona: >-
+      Para comparar contra presupuestos o pronósticos futuros.
+    cuando_no_funciona: |
+      - Si el calendario termina hoy, el mes siguiente no existe.
+    ejemplo: |
+      Pronóstico Mes Siguiente = CALCULATE(SUM(Pronostico[Valor]), NEXTMONTH(Calendario[Fecha]))
+    resultado: >-
+      Pronóstico del mes que viene.
+    relacionadas: [PREVIOUSMONTH, NEXTQUARTER, NEXTYEAR]
+
+  - nombre: NEXTQUARTER
+    sesiones: []
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Medida]
+    que_es: >-
+      Todas las fechas del trimestre siguiente.
+    sintaxis: |
+      NEXTQUARTER(<columna_fechas>)
+    parametros: |
+      - **columna_fechas**: columna del calendario.
+    como_funciona: >-
+      Igual a NEXTMONTH con trimestres.
+    cuando_no_funciona: |
+      - Calendario sin fechas futuras → vacío.
+    ejemplo: |
+      Meta T+1 = CALCULATE(SUM(Metas[Meta]), NEXTQUARTER(Calendario[Fecha]))
+    resultado: >-
+      Meta del siguiente trimestre.
+    relacionadas: [NEXTMONTH, NEXTYEAR]
+
+  - nombre: NEXTYEAR
+    sesiones: []
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Medida]
+    que_es: >-
+      Todas las fechas del año siguiente.
+    sintaxis: |
+      NEXTYEAR(<columna_fechas> [, <fin_año>])
+    parametros: |
+      - **fin_año**: para años fiscales.
+    como_funciona: >-
+      Igual a NEXTMONTH con años.
+    cuando_no_funciona: |
+      - Calendario sin fechas futuras → vacío.
+    ejemplo: |
+      Presupuesto Año Siguiente = CALCULATE(SUM(Presupuesto[Valor]), NEXTYEAR(Calendario[Fecha]))
+    resultado: >-
+      Presupuesto del próximo año.
+    relacionadas: [NEXTQUARTER, PREVIOUSYEAR]
+
+  - nombre: NEXTDAY
+    sesiones: []
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Medida]
+    que_es: >-
+      El día siguiente al último día del contexto.
+    sintaxis: |
+      NEXTDAY(<columna_fechas>)
+    parametros: |
+      - **columna_fechas**: columna del calendario.
+    como_funciona: >-
+      Para comparar con el día siguiente.
+    cuando_no_funciona: |
+      - Fuera del rango del calendario → vacío.
+    ejemplo: |
+      Ventas Mañana = CALCULATE([Ventas Totales], NEXTDAY(Calendario[Fecha]))
+    resultado: >-
+      Ventas del día siguiente.
+    relacionadas: [PREVIOUSDAY]
+
+  - nombre: DATESBETWEEN
+    sesiones: [4]
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Medida]
+    que_es: >-
+      Fechas entre una fecha inicial y una final (ambas incluidas).
+    sintaxis: |
+      DATESBETWEEN(<columna_fechas>, <fecha_inicio>, <fecha_fin>)
+    parametros: |
+      - **fecha_inicio / fecha_fin**: si es BLANK, se toma la primera / última fecha de la columna.
+    como_funciona: >-
+      Selección personalizada de rangos (por ejemplo, campañas o acumulados desde siempre).
+    cuando_no_funciona: |
+      - Si fecha_inicio > fecha_fin devuelve tabla vacía.
+    ejemplo: |
+      Ventas Acumuladas Históricas =
+      CALCULATE([Ventas Totales],
+          DATESBETWEEN(Calendario[Fecha], BLANK(), MAX(Calendario[Fecha])))
+    resultado: >-
+      Acumulado desde el primer día hasta la fecha del contexto.
+    relacionadas: [DATESINPERIOD, FILTER]
+
+  - nombre: DATESINPERIOD
+    sesiones: [4, 5]
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Medida]
+    que_es: >-
+      Fechas desde una fecha dada, hacia atrás o adelante, por un número de intervalos.
+    sintaxis: |
+      DATESINPERIOD(<columna_fechas>, <fecha_inicio>, <número_intervalos>, <intervalo>)
+    parametros: |
+      - **número_intervalos**: negativo = hacia atrás.
+      - **intervalo**: `DAY`, `MONTH`, `QUARTER`, `YEAR`.
+    como_funciona: >-
+      Ideal para promedios y totales móviles ("últimos 3 meses", "últimos 12 meses").
+    cuando_no_funciona: |
+      - Para promedios móviles hay que dividir por el número de meses con datos, no siempre por 3.
+    ejemplo: |
+      Ventas Últimos 12M =
+      CALCULATE([Ventas Totales],
+          DATESINPERIOD(Calendario[Fecha], MAX(Calendario[Fecha]), -12, MONTH))
+
+      Promedio Móvil 3M =
+      DIVIDE(
+          CALCULATE([Ventas Totales], DATESINPERIOD(Calendario[Fecha], MAX(Calendario[Fecha]), -3, MONTH)),
+          3)
+    resultado: >-
+      Total móvil anual y promedio móvil trimestral.
+    relacionadas: [DATESBETWEEN, DATEADD, WINDOW]
+
+  - nombre: FIRSTDATE
+    sesiones: [4]
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Medida]
+    que_es: >-
+      Primera fecha del contexto actual (como tabla de una fila).
+    sintaxis: |
+      FIRSTDATE(<columna_fechas>)
+    parametros: |
+      - **columna_fechas**: columna de fechas.
+    como_funciona: >-
+      Se puede usar como escalar o como filtro de CALCULATE.
+    cuando_no_funciona: |
+      - Devuelve una tabla; para cálculos simples MIN(Calendario[Fecha]) es equivalente y más claro.
+    ejemplo: |
+      Saldo Inicial Mes = CALCULATE(SUM(Saldos[Valor]), FIRSTDATE(Calendario[Fecha]))
+    resultado: >-
+      Saldo del primer día del mes.
+    relacionadas: [LASTDATE, MIN, STARTOFMONTH]
+
+  - nombre: LASTDATE
+    sesiones: [4]
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Medida]
+    que_es: >-
+      Última fecha del contexto actual (como tabla de una fila).
+    sintaxis: |
+      LASTDATE(<columna_fechas>)
+    parametros: |
+      - **columna_fechas**: columna de fechas.
+    como_funciona: >-
+      Para saldos de cierre (inventarios, cartera) que no se suman en el tiempo.
+    cuando_no_funciona: |
+      - Si el último día del mes no tiene datos, el saldo sale vacío: usar LASTNONBLANK.
+    ejemplo: |
+      Inventario Cierre = CALCULATE(SUM(Inventario[Unidades]), LASTDATE(Calendario[Fecha]))
+    resultado: >-
+      Unidades en inventario al cierre del periodo.
+    relacionadas: [FIRSTDATE, LASTNONBLANK, CLOSINGBALANCEMONTH]
+
+  - nombre: FIRSTNONBLANK
+    sesiones: [5]
+    nivel: Avanzado
+    retorna: Tabla
+    uso: [Medida]
+    que_es: >-
+      Primer valor de una columna para el que una expresión no es vacía.
+    sintaxis: |
+      FIRSTNONBLANK(<columna>, <expresión>)
+    parametros: |
+      - **columna**: normalmente fechas.
+      - **expresión**: lo que debe tener valor.
+    como_funciona: >-
+      Encuentra la primera fecha con datos.
+    cuando_no_funciona: |
+      - Recorre la columna en orden ascendente; en columnas no ordenables por valor puede no dar lo esperado.
+    ejemplo: |
+      Primer Día con Ventas = FIRSTNONBLANK(Calendario[Fecha], [Ventas Totales])
+    resultado: >-
+      Fecha de la primera venta del periodo.
+    relacionadas: [LASTNONBLANK, FIRSTDATE]
+
+  - nombre: LASTNONBLANK
+    sesiones: [5]
+    nivel: Avanzado
+    retorna: Tabla
+    uso: [Medida]
+    que_es: >-
+      Último valor de una columna para el que una expresión no es vacía.
+    sintaxis: |
+      LASTNONBLANK(<columna>, <expresión>)
+    parametros: |
+      - **columna / expresión**: como FIRSTNONBLANK.
+    como_funciona: >-
+      Patrón clásico de "último saldo disponible".
+    cuando_no_funciona: |
+      - La expresión debe ser una medida o CALCULATE(...) para que haya transición de contexto; con una columna desnuda no filtra.
+    ejemplo: |
+      Último Saldo =
+      CALCULATE(SUM(Saldos[Valor]), LASTNONBLANK(Calendario[Fecha], CALCULATE(SUM(Saldos[Valor]))))
+    resultado: >-
+      El saldo del último día que tiene registro.
+    relacionadas: [FIRSTNONBLANK, LASTDATE]
+
+  - nombre: STARTOFMONTH
+    sesiones: [4]
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Medida]
+    que_es: >-
+      Primera fecha del mes del contexto.
+    sintaxis: |
+      STARTOFMONTH(<columna_fechas>)
+    parametros: |
+      - **columna_fechas**: columna del calendario.
+    como_funciona: >-
+      Igual que STARTOFQUARTER y STARTOFYEAR para sus periodos.
+    cuando_no_funciona: |
+      - Devuelve tabla; envolver en MIN o usar en CALCULATE.
+    ejemplo: |
+      Inicio Mes = STARTOFMONTH(Calendario[Fecha])
+    resultado: >-
+      2025-07-01.
+    relacionadas: [ENDOFMONTH, STARTOFQUARTER, STARTOFYEAR]
+
+  - nombre: STARTOFQUARTER
+    sesiones: []
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Medida]
+    que_es: >-
+      Primera fecha del trimestre del contexto.
+    sintaxis: |
+      STARTOFQUARTER(<columna_fechas>)
+    parametros: |
+      - **columna_fechas**: columna del calendario.
+    como_funciona: >-
+      Igual a STARTOFMONTH.
+    cuando_no_funciona: |
+      - Devuelve tabla.
+    ejemplo: |
+      Inicio Trimestre = STARTOFQUARTER(Calendario[Fecha])
+    resultado: >-
+      2025-07-01 para cualquier fecha del T3.
+    relacionadas: [STARTOFMONTH, ENDOFQUARTER]
+
+  - nombre: STARTOFYEAR
+    sesiones: [4]
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Medida]
+    que_es: >-
+      Primera fecha del año del contexto.
+    sintaxis: |
+      STARTOFYEAR(<columna_fechas> [, <fin_año>])
+    parametros: |
+      - **fin_año**: para años fiscales.
+    como_funciona: >-
+      Igual a STARTOFMONTH.
+    cuando_no_funciona: |
+      - Devuelve tabla.
+    ejemplo: |
+      Inicio Año = STARTOFYEAR(Calendario[Fecha])
+    resultado: >-
+      2025-01-01.
+    relacionadas: [ENDOFYEAR]
+
+  - nombre: ENDOFMONTH
+    sesiones: [4]
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Medida]
+    que_es: >-
+      Última fecha del mes del contexto.
+    sintaxis: |
+      ENDOFMONTH(<columna_fechas>)
+    parametros: |
+      - **columna_fechas**: columna del calendario.
+    como_funciona: >-
+      Para saldos de fin de mes.
+    cuando_no_funciona: |
+      - Devuelve tabla.
+    ejemplo: |
+      Cartera Fin de Mes = CALCULATE(SUM(Cartera[Saldo]), ENDOFMONTH(Calendario[Fecha]))
+    resultado: >-
+      Saldo de cartera al último día de cada mes.
+    relacionadas: [STARTOFMONTH, EOMONTH, CLOSINGBALANCEMONTH]
+
+  - nombre: ENDOFQUARTER
+    sesiones: []
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Medida]
+    que_es: >-
+      Última fecha del trimestre del contexto.
+    sintaxis: |
+      ENDOFQUARTER(<columna_fechas>)
+    parametros: |
+      - **columna_fechas**: columna del calendario.
+    como_funciona: >-
+      Igual a ENDOFMONTH.
+    cuando_no_funciona: |
+      - Devuelve tabla.
+    ejemplo: |
+      Fin Trimestre = ENDOFQUARTER(Calendario[Fecha])
+    resultado: >-
+      2025-09-30.
+    relacionadas: [ENDOFMONTH, ENDOFYEAR]
+
+  - nombre: ENDOFYEAR
+    sesiones: [4]
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Medida]
+    que_es: >-
+      Última fecha del año del contexto.
+    sintaxis: |
+      ENDOFYEAR(<columna_fechas> [, <fin_año>])
+    parametros: |
+      - **fin_año**: para años fiscales.
+    como_funciona: >-
+      Igual a ENDOFMONTH.
+    cuando_no_funciona: |
+      - Devuelve tabla.
+    ejemplo: |
+      Fin Año = ENDOFYEAR(Calendario[Fecha])
+    resultado: >-
+      2025-12-31.
+    relacionadas: [STARTOFYEAR]
+
+  - nombre: OPENINGBALANCEMONTH
+    sesiones: [5]
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Valor de una expresión al cierre del mes anterior (saldo de apertura del mes).
+    sintaxis: |
+      OPENINGBALANCEMONTH(<expresión>, <columna_fechas> [, <filtro>])
+    parametros: |
+      - **expresión**: normalmente un saldo.
+    como_funciona: >-
+      Evalúa la expresión en el último día del mes anterior. Existen también OPENINGBALANCEQUARTER y OPENINGBALANCEYEAR.
+    cuando_no_funciona: |
+      - Si ese día no tiene registro, devuelve vacío (los saldos deberían cargarse a diario o usar LASTNONBLANK).
+    ejemplo: |
+      Saldo Apertura = OPENINGBALANCEMONTH(SUM(Saldos[Valor]), Calendario[Fecha])
+    resultado: >-
+      Saldo con el que arranca cada mes.
+    relacionadas: [CLOSINGBALANCEMONTH, OPENINGBALANCEYEAR]
+
+  - nombre: CLOSINGBALANCEMONTH
+    sesiones: [5]
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Valor de una expresión en el último día del mes (saldo de cierre).
+    sintaxis: |
+      CLOSINGBALANCEMONTH(<expresión>, <columna_fechas> [, <filtro>])
+    parametros: |
+      - **expresión**: saldo a evaluar.
+    como_funciona: >-
+      Existen también CLOSINGBALANCEQUARTER y CLOSINGBALANCEYEAR.
+    cuando_no_funciona: |
+      - Mismo problema que OPENINGBALANCEMONTH si el último día no tiene dato.
+    ejemplo: |
+      Saldo Cierre = CLOSINGBALANCEMONTH(SUM(Saldos[Valor]), Calendario[Fecha])
+    resultado: >-
+      Saldo del último día de cada mes.
+    relacionadas: [OPENINGBALANCEMONTH, CLOSINGBALANCEYEAR, ENDOFMONTH]
+
+  - nombre: OPENINGBALANCEYEAR
+    sesiones: []
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Saldo al cierre del año anterior (apertura del año).
+    sintaxis: |
+      OPENINGBALANCEYEAR(<expresión>, <columna_fechas> [, <filtro>] [, <fin_año>])
+    parametros: |
+      - **fin_año**: para años fiscales.
+    como_funciona: >-
+      Igual a OPENINGBALANCEMONTH a nivel anual.
+    cuando_no_funciona: |
+      - 31 de diciembre sin datos → vacío.
+    ejemplo: |
+      Patrimonio Inicial = OPENINGBALANCEYEAR(SUM(Balance[Patrimonio]), Calendario[Fecha])
+    resultado: >-
+      Patrimonio al inicio del año.
+    relacionadas: [CLOSINGBALANCEYEAR]
+
+  - nombre: CLOSINGBALANCEYEAR
+    sesiones: []
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Saldo al último día del año.
+    sintaxis: |
+      CLOSINGBALANCEYEAR(<expresión>, <columna_fechas> [, <filtro>] [, <fin_año>])
+    parametros: |
+      - **fin_año**: para años fiscales.
+    como_funciona: >-
+      Igual a CLOSINGBALANCEMONTH a nivel anual.
+    cuando_no_funciona: |
+      - 31 de diciembre sin datos → vacío.
+    ejemplo: |
+      Patrimonio Final = CLOSINGBALANCEYEAR(SUM(Balance[Patrimonio]), Calendario[Fecha])
+    resultado: >-
+      Patrimonio de cierre de cada año.
+    relacionadas: [OPENINGBALANCEYEAR, CLOSINGBALANCEMONTH]

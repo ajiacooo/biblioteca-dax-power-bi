@@ -1,0 +1,32 @@
+# Regenera la biblioteca (dax/ y docs/) cada vez que cambian las fichas o el generador.
+name: Construir biblioteca
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "data/funciones/**"
+      - "scripts/build.py"
+      - "scripts/plantilla_buscador.html"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  construir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml
+      - run: python scripts/build.py
+      - name: Guardar cambios generados
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dax docs
+          git diff --cached --quiet || git commit -m "Regenera biblioteca desde data/funciones"
+          git push

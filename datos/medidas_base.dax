@@ -1,0 +1,37 @@
+// ==========================================================
+// Medidas base del modelo de ejemplo
+// Se pueden pegar una por una en "Nueva medida" o crear todas
+// de una vez desde la vista de consultas DAX (DEFINE + "Actualizar modelo").
+// ==========================================================
+
+DEFINE
+    MEASURE Ventas[Ventas Totales] = SUM(Ventas[Monto])
+    MEASURE Ventas[Costo Total]    = SUM(Ventas[Costo])
+    MEASURE Ventas[Margen Total]   = [Ventas Totales] - [Costo Total]
+    MEASURE Ventas[Margen %]       = DIVIDE([Margen Total], [Ventas Totales])
+    MEASURE Ventas[Unidades]       = SUM(Ventas[Cantidad])
+    MEASURE Ventas[Número de Ventas] = COUNTROWS(Ventas)
+    MEASURE Ventas[Clientes Activos] = DISTINCTCOUNT(Ventas[IdCliente])
+    MEASURE Ventas[Ticket Promedio]  = DIVIDE([Ventas Totales], [Número de Ventas])
+
+    // Meta: la tabla Metas no está relacionada; TREATAS crea la relación virtual
+    MEASURE Ventas[Meta] =
+        CALCULATE(SUM(Metas[Meta]), TREATAS(VALUES(Calendario[AñoMes]), Metas[AñoMes]))
+    MEASURE Ventas[Cumplimiento %] = DIVIDE([Ventas Totales], [Meta])
+
+    // Inteligencia de tiempo
+    MEASURE Ventas[Ventas YTD] = TOTALYTD([Ventas Totales], Calendario[Fecha])
+    MEASURE Ventas[Ventas AA]  = CALCULATE([Ventas Totales], SAMEPERIODLASTYEAR(Calendario[Fecha]))
+    MEASURE Ventas[Crecimiento %] =
+        VAR Actual = [Ventas Totales]
+        VAR Anterior = [Ventas AA]
+        RETURN DIVIDE(Actual - Anterior, Anterior)
+
+EVALUATE
+SUMMARIZECOLUMNS(
+    Calendario[Año],
+    "Ventas", [Ventas Totales],
+    "Margen %", [Margen %],
+    "Clientes", [Clientes Activos],
+    "Cumplimiento %", [Cumplimiento %]
+)

@@ -1,0 +1,501 @@
+categoria: Financieras
+slug: financieras
+descripcion: >-
+  Valor del dinero en el tiempo: cuotas, intereses, valor presente y futuro, VPN, TIR, tasas equivalentes y depreciación.
+  Siguen la convención de signos de Excel - el dinero que sale es negativo y el que entra es positivo.
+funciones:
+
+  - nombre: PMT
+    sesiones: [6]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Cuota fija periódica de un préstamo o anualidad (equivale a PAGO en Excel).
+    sintaxis: |
+      PMT(<tasa>, <nper>, <va> [, <vf> [, <tipo>]])
+    parametros: |
+      - **tasa**: tasa por periodo (si los pagos son mensuales, tasa mensual).
+      - **nper**: número de pagos.
+      - **va**: valor actual (monto del préstamo).
+      - **vf**: valor futuro deseado (por defecto 0).
+      - **tipo**: 0 = pago al final del periodo (vencido), 1 = al inicio (anticipado).
+    como_funciona: >-
+      Resuelve la cuota que hace que el valor presente de los pagos iguale el préstamo.
+    cuando_no_funciona: |
+      - Mezclar tasa anual con pagos mensuales: convertir primero (por ejemplo con POWER o NOMINAL).
+      - El resultado sale negativo si va es positivo (es un pago); multiplicar por -1 para mostrarlo.
+    ejemplo: |
+      Cuota Mensual = -PMT(0.015, 24, 10000000)
+    resultado: >-
+      499241 aprox. de cuota para un préstamo de 10 millones al 1.5 % mensual a 24 meses.
+    relacionadas: [IPMT, PPMT, NPER, RATE]
+
+  - nombre: IPMT
+    sesiones: [6]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Parte de intereses de una cuota específica.
+    sintaxis: |
+      IPMT(<tasa>, <periodo>, <nper>, <va> [, <vf> [, <tipo>]])
+    parametros: |
+      - **periodo**: número de la cuota (1 a nper).
+    como_funciona: >-
+      Calcula los intereses sobre el saldo pendiente en ese periodo. Base de una tabla de amortización.
+    cuando_no_funciona: |
+      - Si periodo < 1 o > nper, error.
+    ejemplo: |
+      -- Columna en una tabla Cuotas = GENERATESERIES(1, 24)
+      Interés = -IPMT(0.015, Cuotas[Value], 24, 10000000)
+    resultado: >-
+      En la cuota 1 el interés es 150000 (1.5 % de 10 millones) y va bajando.
+    relacionadas: [PPMT, PMT, CUMIPMT, GENERATESERIES]
+
+  - nombre: PPMT
+    sesiones: [6]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Parte de abono a capital de una cuota específica.
+    sintaxis: |
+      PPMT(<tasa>, <periodo>, <nper>, <va> [, <vf> [, <tipo>]])
+    parametros: |
+      - Igual que IPMT.
+    como_funciona: >-
+      Cuota (PMT) menos intereses (IPMT). Va subiendo con el tiempo.
+    cuando_no_funciona: |
+      - Mismas restricciones de periodo que IPMT.
+    ejemplo: |
+      Abono Capital = -PPMT(0.015, Cuotas[Value], 24, 10000000)
+    resultado: >-
+      349241 aprox. en la cuota 1.
+    relacionadas: [IPMT, PMT, CUMPRINC]
+
+  - nombre: FV
+    sesiones: [6]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Valor futuro de una inversión con aportes periódicos y tasa constante.
+    sintaxis: |
+      FV(<tasa>, <nper>, <pago> [, <va> [, <tipo>]])
+    parametros: |
+      - **pago**: aporte por periodo (negativo si sale del bolsillo).
+      - **va**: monto inicial (por defecto 0).
+    como_funciona: >-
+      Capitaliza cada aporte hasta el final del plazo.
+    cuando_no_funciona: |
+      - Si se ponen aportes positivos, el resultado sale negativo (convención de signos).
+    ejemplo: |
+      Ahorro Final = FV(0.01, 36, -500000)
+    resultado: >-
+      21538439 aprox. ahorrando 500 mil al mes por 3 años al 1 % mensual.
+    relacionadas: [PV, PMT, RRI]
+
+  - nombre: PV
+    sesiones: [6]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Valor presente de una serie de pagos futuros iguales.
+    sintaxis: |
+      PV(<tasa>, <nper>, <pago> [, <vf> [, <tipo>]])
+    parametros: |
+      - **pago**: flujo por periodo.
+    como_funciona: >-
+      Descuenta cada pago a hoy. Responde "¿cuánto vale hoy recibir X durante n periodos?".
+    cuando_no_funciona: |
+      - Para flujos distintos entre periodos no sirve: usar XNPV.
+    ejemplo: |
+      Valor Hoy Arriendo = PV(0.01, 60, -2000000)
+    resultado: >-
+      89910077 aprox. (valor hoy de 60 arriendos de 2 millones al 1 % mensual).
+    relacionadas: [FV, XNPV]
+
+  - nombre: NPER
+    sesiones: [6]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Número de periodos necesarios para pagar un préstamo o alcanzar una meta.
+    sintaxis: |
+      NPER(<tasa>, <pago>, <va> [, <vf> [, <tipo>]])
+    parametros: |
+      - **pago**: cuota (negativa si es pago).
+    como_funciona: >-
+      Despeja n de la fórmula de anualidades.
+    cuando_no_funciona: |
+      - Si la cuota no alcanza ni para los intereses, el préstamo nunca se paga y da error.
+    ejemplo: |
+      Meses Para Pagar = NPER(0.015, -600000, 10000000)
+    resultado: >-
+      19.3 meses pagando 600 mil al mes.
+    relacionadas: [PMT, RATE]
+
+  - nombre: RATE
+    sesiones: [6]
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Tasa de interés por periodo implícita en un préstamo o inversión.
+    sintaxis: |
+      RATE(<nper>, <pago>, <va> [, <vf> [, <tipo> [, <estimación>]]])
+    parametros: |
+      - **estimación**: punto de partida del cálculo iterativo (por defecto 10 %).
+    como_funciona: >-
+      Resuelve por iteraciones la tasa que iguala pagos y valor presente. Sirve para descubrir el costo real de un crédito.
+    cuando_no_funciona: |
+      - Si no converge en 20 iteraciones, error: probar otra estimación.
+      - Signos incoherentes (pago y va con el mismo signo) → error.
+    ejemplo: |
+      Tasa Real Crédito = RATE(24, -499241, 10000000)
+    resultado: >-
+      0.015 (1.5 % mensual).
+    relacionadas: [PMT, EFFECT, XIRR]
+
+  - nombre: CUMIPMT
+    sesiones: [6]
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Intereses acumulados pagados entre dos cuotas.
+    sintaxis: |
+      CUMIPMT(<tasa>, <nper>, <va>, <periodo_inicio>, <periodo_fin>, <tipo>)
+    parametros: |
+      - **tipo**: obligatorio (0 o 1).
+    como_funciona: >-
+      Suma IPMT desde periodo_inicio hasta periodo_fin.
+    cuando_no_funciona: |
+      - Tasa, nper o va ≤ 0 → error. Aquí va se escribe positivo.
+    ejemplo: |
+      Intereses Primer Año = -CUMIPMT(0.015, 24, 10000000, 1, 12, 0)
+    resultado: >-
+      1436366 aprox. de intereses en las primeras 12 cuotas.
+    relacionadas: [CUMPRINC, IPMT]
+
+  - nombre: CUMPRINC
+    sesiones: [6]
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Capital acumulado abonado entre dos cuotas.
+    sintaxis: |
+      CUMPRINC(<tasa>, <nper>, <va>, <periodo_inicio>, <periodo_fin>, <tipo>)
+    parametros: |
+      - Igual que CUMIPMT.
+    como_funciona: >-
+      Suma PPMT en el rango.
+    cuando_no_funciona: |
+      - Mismas restricciones que CUMIPMT.
+    ejemplo: |
+      Capital Primer Año = -CUMPRINC(0.015, 24, 10000000, 1, 12, 0)
+    resultado: >-
+      4554526 aprox. abonados a capital en el primer año.
+    relacionadas: [CUMIPMT, PPMT]
+
+  - nombre: EFFECT
+    sesiones: [6]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Convierte una tasa nominal anual en tasa efectiva anual (EA).
+    sintaxis: |
+      EFFECT(<tasa_nominal>, <periodos_por_año>)
+    parametros: |
+      - **periodos_por_año**: 12 para nominal mes vencido (NMV), 4 para trimestral, etc.
+    como_funciona: >-
+      Calcula (1 + nominal/m)^m - 1.
+    cuando_no_funciona: |
+      - Solo convierte tasas vencidas; para anticipadas hay que transformar antes.
+    ejemplo: |
+      Tasa EA = EFFECT(0.24, 12)
+    resultado: >-
+      0.2682 (24 % NMV = 26.82 % EA).
+    relacionadas: [NOMINAL, POWER]
+
+  - nombre: NOMINAL
+    sesiones: [6]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Convierte una tasa efectiva anual en nominal anual.
+    sintaxis: |
+      NOMINAL(<tasa_efectiva>, <periodos_por_año>)
+    parametros: |
+      - **periodos_por_año**: frecuencia de capitalización.
+    como_funciona: >-
+      Calcula m × ((1 + EA)^(1/m) - 1). Dividiendo por m se obtiene la tasa periódica.
+    cuando_no_funciona: |
+      - periodos_por_año < 1 → error.
+    ejemplo: |
+      Tasa Mensual = NOMINAL(0.12, 12) / 12
+    resultado: >-
+      0.00949 (12 % EA = 0.949 % mensual).
+    relacionadas: [EFFECT, POWER]
+
+  - nombre: XNPV
+    sesiones: [6]
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Valor presente neto (VPN) de flujos con fechas específicas, no necesariamente periódicas.
+    sintaxis: |
+      XNPV(<tabla>, <valores>, <fechas>, <tasa>)
+    parametros: |
+      - **tabla**: tabla de flujos.
+      - **valores**: expresión del flujo de cada fila (inversión negativa).
+      - **fechas**: expresión de la fecha de cada fila.
+      - **tasa**: tasa de descuento anual.
+    como_funciona: >-
+      Descuenta cada flujo con (1 + tasa)^(días/365) desde la primera fecha.
+    cuando_no_funciona: |
+      - DAX no tiene NPV ni IRR (las versiones periódicas de Excel): para flujos anuales usar XNPV/XIRR con fechas, o una SUMX manual.
+      - Si la tabla no tiene al menos un flujo negativo y uno positivo, el resultado no tiene sentido económico.
+    ejemplo: |
+      VPN Proyecto = XNPV(Flujos, Flujos[Valor], Flujos[Fecha], 0.12)
+    resultado: >-
+      -5708246 aprox. para -100M hoy y +30M, +40M, +50M en los tres cierres siguientes; a 12 % el proyecto no conviene.
+    relacionadas: [XIRR, PV, SUMX]
+
+  - nombre: XIRR
+    sesiones: [6]
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Tasa interna de retorno (TIR) de flujos con fechas específicas.
+    sintaxis: |
+      XIRR(<tabla>, <valores>, <fechas> [, <estimación> [, <resultado_alterno>]])
+    parametros: |
+      - **estimación**: punto de partida (por defecto 0.1).
+      - **resultado_alterno**: qué devolver si no converge.
+    como_funciona: >-
+      Busca la tasa que hace XNPV = 0.
+    cuando_no_funciona: |
+      - Si los flujos cambian de signo varias veces puede haber varias TIR o ninguna; usar resultado_alterno.
+    ejemplo: |
+      TIR Proyecto = XIRR(Flujos, Flujos[Valor], Flujos[Fecha])
+    resultado: >-
+      0.089 (8.9 % EA); como es menor que el 12 % exigido, coincide con el VPN negativo.
+    relacionadas: [XNPV, RATE]
+
+  - nombre: RRI
+    sesiones: [6]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Tasa de crecimiento compuesta equivalente entre un valor inicial y uno final (CAGR).
+    sintaxis: |
+      RRI(<nper>, <va>, <vf>)
+    parametros: |
+      - **nper**: número de periodos.
+    como_funciona: >-
+      Calcula (vf / va)^(1/nper) - 1.
+    cuando_no_funciona: |
+      - va = 0 → error.
+    ejemplo: |
+      CAGR Ventas = RRI(5, 10000000, 15000000)
+    resultado: >-
+      0.0845 (8.45 % anual compuesto).
+    relacionadas: [POWER, GEOMEAN]
+
+  - nombre: PDURATION
+    sesiones: []
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Periodos necesarios para que una inversión alcance un valor objetivo.
+    sintaxis: |
+      PDURATION(<tasa>, <va>, <vf>)
+    parametros: |
+      - **tasa**: tasa por periodo.
+    como_funciona: >-
+      Calcula ln(vf/va) / ln(1 + tasa).
+    cuando_no_funciona: |
+      - Valores ≤ 0 → error.
+    ejemplo: |
+      Meses Para Duplicar = PDURATION(0.01, 1, 2)
+    resultado: >-
+      69.7 meses al 1 % mensual.
+    relacionadas: [NPER, RRI]
+
+  - nombre: SLN
+    sesiones: [6]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Depreciación en línea recta por periodo.
+    sintaxis: |
+      SLN(<costo>, <valor_residual>, <vida_útil>)
+    parametros: |
+      - **vida_útil**: número de periodos.
+    como_funciona: >-
+      (costo - residual) / vida útil; igual todos los periodos.
+    cuando_no_funciona: |
+      - vida_útil = 0 → error.
+    ejemplo: |
+      Depreciación Anual = SLN(50000000, 5000000, 5)
+    resultado: >-
+      9000000 por año.
+    relacionadas: [DB, DDB, SYD]
+
+  - nombre: DB
+    sesiones: [6]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Depreciación por saldo decreciente fijo.
+    sintaxis: |
+      DB(<costo>, <valor_residual>, <vida_útil>, <periodo> [, <meses_primer_año>])
+    parametros: |
+      - **periodo**: año a calcular.
+      - **meses_primer_año**: por defecto 12.
+    como_funciona: >-
+      Aplica una tasa fija (1 - (residual/costo)^(1/vida), redondeada a 3 decimales) sobre el saldo pendiente.
+    cuando_no_funciona: |
+      - Periodo mayor que la vida útil → error.
+    ejemplo: |
+      Depreciación Año 1 = DB(50000000, 5000000, 5, 1)
+    resultado: >-
+      18450000 (tasa 36.9 %).
+    relacionadas: [DDB, SLN]
+
+  - nombre: DDB
+    sesiones: [6]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Depreciación por doble saldo decreciente (u otro factor).
+    sintaxis: |
+      DDB(<costo>, <valor_residual>, <vida_útil>, <periodo> [, <factor>])
+    parametros: |
+      - **factor**: por defecto 2.
+    como_funciona: >-
+      Deprecia más al inicio: saldo × factor / vida, sin bajar del valor residual.
+    cuando_no_funciona: |
+      - Periodo mayor que la vida útil → error.
+    ejemplo: |
+      Depreciación Año 1 DDB = DDB(50000000, 5000000, 5, 1)
+    resultado: >-
+      20000000.
+    relacionadas: [DB, SYD, VDB]
+
+  - nombre: SYD
+    sesiones: [6]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Depreciación por suma de dígitos de los años.
+    sintaxis: |
+      SYD(<costo>, <valor_residual>, <vida_útil>, <periodo>)
+    parametros: |
+      - **periodo**: año a calcular.
+    como_funciona: >-
+      (costo - residual) × (vida - periodo + 1) / suma de dígitos.
+    cuando_no_funciona: |
+      - Periodo fuera de rango → error.
+    ejemplo: |
+      Depreciación Año 1 SYD = SYD(50000000, 5000000, 5, 1)
+    resultado: >-
+      15000000 (5/15 de 45 millones).
+    relacionadas: [SLN, DDB]
+
+  - nombre: VDB
+    sesiones: []
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Depreciación por saldo decreciente para cualquier tramo de periodos, con cambio opcional a línea recta.
+    sintaxis: |
+      VDB(<costo>, <residual>, <vida>, <periodo_inicio>, <periodo_fin> [, <factor> [, <sin_cambio>]])
+    parametros: |
+      - **sin_cambio**: FALSO (por defecto) cambia a línea recta cuando esta es mayor.
+    como_funciona: >-
+      Generaliza DDB a periodos parciales.
+    cuando_no_funciona: |
+      - periodo_inicio > periodo_fin → error.
+    ejemplo: |
+      Depreciación Primeros 2 Años = VDB(50000000, 5000000, 5, 0, 2)
+    resultado: >-
+      Depreciación acumulada de los dos primeros años.
+    relacionadas: [DDB]
+
+  - nombre: DISC
+    sesiones: [6]
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Tasa de descuento de un título (por ejemplo, un TES o un CDT descontado).
+    sintaxis: |
+      DISC(<liquidación>, <vencimiento>, <precio>, <valor_redención> [, <base>])
+    parametros: |
+      - **precio / valor_redención**: por cada 100 de valor nominal o en valores absolutos coherentes.
+      - **base**: convención de días (0 = 30/360 por defecto).
+    como_funciona: >-
+      (redención - precio) / redención × (360 / días).
+    cuando_no_funciona: |
+      - Liquidación ≥ vencimiento → error.
+    ejemplo: |
+      Tasa Descuento = DISC(DATE(2025,1,1), DATE(2025,4,1), 980000, 1000000)
+    resultado: >-
+      0.08 (8 % anual).
+    relacionadas: [INTRATE, PRICEDISC, YEARFRAC]
+
+  - nombre: NPV e IRR (no existen en DAX)
+    sesiones: [6]
+    nivel: Intermedio
+    retorna: Concepto
+    uso: [Medida]
+    que_es: >-
+      VPN y TIR "periódicos" de Excel (VNA/TIR, NPV/IRR) NO existen en DAX. Escribirlos da el error "no se reconoce la función".
+      En DAX se usan XNPV y XIRR, que trabajan con una tabla de flujos y sus fechas.
+    sintaxis: |
+      -- En lugar de NPV(tasa, flujos...)
+      XNPV(<tabla>, <valores>, <fechas>, <tasa>)
+
+      -- En lugar de IRR(flujos)
+      XIRR(<tabla>, <valores>, <fechas> [, <estimación> [, <resultado_alterno>]])
+
+      -- VPN periódico "a mano" (flujos con número de periodo 0, 1, 2...)
+      SUMX(<tabla>, <flujo> / (1 + <tasa>) ^ <periodo>)
+    parametros: |
+      - **tabla**: una fila por flujo de caja (la inversión inicial va negativa).
+      - **fechas**: XNPV/XIRR descuentan por días reales (base 365) desde la primera fecha.
+      - **periodo**: en la versión manual, 0 para el flujo de hoy, 1 para el primer periodo, etc.
+    como_funciona: >-
+      Si los flujos son anuales y caen en la misma fecha cada año, XNPV y la fórmula manual dan casi lo mismo
+      (la diferencia viene de los años bisiestos). La versión manual replica exactamente el VPN de Excel cuando la
+      inversión está en el periodo 0.
+    cuando_no_funciona: |
+      - `NPV(0.05, SUMX(...))` o `IRR(SUMMARIZE(...))` no compilan en Power BI: hay que reescribirlos.
+      - Ojo con el VNA de Excel: descuenta desde el periodo 1, así que la inversión inicial se suma por fuera; en la versión manual con periodo 0 ya queda incluida.
+      - XIRR necesita al menos un flujo negativo y uno positivo; para manejar errores usar `resultado_alterno` y no IFERROR.
+    ejemplo: |
+      VPN = XNPV(Flujos, Flujos[Valor], Flujos[Fecha], 0.12)
+      TIR = XIRR(Flujos, Flujos[Valor], Flujos[Fecha], 0.1, BLANK())
+
+      VPN Periódico =
+      SUMX(Flujos, Flujos[Valor] / (1 + 0.12) ^ Flujos[Periodo])
+    resultado: >-
+      Con flujos_proyecto.csv - VPN ≈ -5.7 millones y TIR ≈ 8.9 %: el proyecto no alcanza el 12 % exigido.
+    relacionadas: [XNPV, XIRR, SUMX, PV]

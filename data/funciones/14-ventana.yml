@@ -1,0 +1,193 @@
+categoria: Funciones de ventana
+slug: ventana
+descripcion: >-
+  Funciones modernas para moverse entre filas ordenadas - fila anterior, siguiente, ventana móvil,
+  numeración y ranking - con particiones, como las funciones de ventana de SQL.
+funciones:
+
+  - nombre: OFFSET
+    sesiones: [5]
+    nivel: Avanzado
+    retorna: Tabla
+    uso: [Medida, Cálculo visual]
+    que_es: >-
+      Devuelve la fila que está a una distancia dada de la fila actual (anterior, siguiente...).
+    sintaxis: |
+      OFFSET(<delta> [, <relación>] [, ORDERBY(...)] [, <blanks>] [, PARTITIONBY(...)] [, MATCHBY(...)])
+    parametros: |
+      - **delta**: -1 = fila anterior, 1 = siguiente.
+      - **relación**: tabla sobre la que se mueve (por ejemplo ALLSELECTED(Calendario[AñoMes])).
+      - **ORDERBY**: orden de las filas.
+      - **PARTITIONBY**: reinicia por grupo (por ejemplo por año).
+    como_funciona: >-
+      Se usa como filtro de CALCULATE. Funciona con cualquier columna ordenable, no solo fechas.
+    cuando_no_funciona: |
+      - Si la relación no incluye la columna del visual, el resultado puede ser vacío o confuso.
+      - En la primera fila de la partición devuelve vacío (no hay anterior).
+    ejemplo: |
+      Ventas Mes Previo (OFFSET) =
+      CALCULATE(
+          [Ventas Totales],
+          OFFSET(-1, ALLSELECTED(Calendario[AñoMes]), ORDERBY(Calendario[AñoMes], ASC)))
+    resultado: >-
+      Ventas del mes anterior, en cualquier visual por AñoMes.
+    relacionadas: [WINDOW, INDEX, DATEADD, ORDERBY]
+
+  - nombre: WINDOW
+    sesiones: [5]
+    nivel: Avanzado
+    retorna: Tabla
+    uso: [Medida, Cálculo visual]
+    que_es: >-
+      Devuelve un rango de filas (ventana) relativo o absoluto a la fila actual.
+    sintaxis: |
+      WINDOW(<desde> [, REL|ABS], <hasta> [, REL|ABS] [, <relación>] [, ORDERBY(...)] [, <blanks>] [, PARTITIONBY(...)])
+    parametros: |
+      - **desde / hasta**: posiciones; con REL son relativas a la fila actual, con ABS son absolutas (1 = primera).
+    como_funciona: >-
+      Permite promedios móviles y acumulados sobre cualquier orden.
+    cuando_no_funciona: |
+      - Requiere que el orden no tenga empates para un resultado determinístico.
+    ejemplo: |
+      Acumulado del Año (WINDOW) =
+      CALCULATE([Ventas Totales],
+          WINDOW(1, ABS, 0, REL,
+              ALLSELECTED(Calendario[Año], Calendario[AñoMes]),
+              ORDERBY(Calendario[AñoMes]),
+              PARTITIONBY(Calendario[Año])))
+    resultado: >-
+      Acumulado que se reinicia cada año.
+    relacionadas: [OFFSET, DATESINPERIOD, TOTALYTD]
+
+  - nombre: INDEX
+    sesiones: []
+    nivel: Avanzado
+    retorna: Tabla
+    uso: [Medida]
+    que_es: >-
+      Devuelve la fila en una posición absoluta (primera, última, n-ésima).
+    sintaxis: |
+      INDEX(<posición> [, <relación>] [, ORDERBY(...)] [, <blanks>] [, PARTITIONBY(...)])
+    parametros: |
+      - **posición**: 1 = primera, -1 = última.
+    como_funciona: >-
+      Útil para "mejor mes" o "último mes con datos".
+    cuando_no_funciona: |
+      - Si hay empates en el orden, el resultado puede no ser único.
+    ejemplo: |
+      Mejor Mes Nombre =
+      MAXX(
+          INDEX(1, ALLSELECTED(Calendario[AñoMes]), ORDERBY([Ventas Totales], DESC)),
+          Calendario[AñoMes])
+    resultado: >-
+      El AñoMes con más ventas.
+    relacionadas: [OFFSET, TOPN, MAXX]
+
+  - nombre: RANK
+    sesiones: [7]
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Medida, Cálculo visual]
+    que_es: >-
+      Ranking moderno por orden y partición.
+    sintaxis: |
+      RANK([<empates>] [, <relación>] [, ORDERBY(...)] [, <blanks>] [, PARTITIONBY(...)])
+    parametros: |
+      - **empates**: SKIP (por defecto) o DENSE.
+    como_funciona: >-
+      Similar a RANKX pero con particiones nativas (ranking dentro de cada categoría).
+    cuando_no_funciona: |
+      - El ORDERBY debe ir sobre columnas o expresiones de la relación.
+    ejemplo: |
+      Ranking en Categoría =
+      RANK(DENSE,
+          ALLSELECTED(Productos[Categoria], Productos[Producto]),
+          ORDERBY([Ventas Totales], DESC),
+          PARTITIONBY(Productos[Categoria]))
+    resultado: >-
+      1, 2, 3... dentro de cada categoría.
+    relacionadas: [RANKX, ROWNUMBER]
+
+  - nombre: ROWNUMBER
+    sesiones: []
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Medida, Cálculo visual]
+    que_es: >-
+      Numeración consecutiva única por orden y partición.
+    sintaxis: |
+      ROWNUMBER([<relación>] [, ORDERBY(...)] [, <blanks>] [, PARTITIONBY(...)])
+    parametros: |
+      - Igual que RANK, sin empates.
+    como_funciona: >-
+      Nunca repite números; si hay empates da error a menos que el orden sea único.
+    cuando_no_funciona: |
+      - Orden con empates → error "no se puede determinar un orden único".
+    ejemplo: |
+      Número Fila = ROWNUMBER(ALLSELECTED(Clientes[Cliente]), ORDERBY(Clientes[Cliente]))
+    resultado: >-
+      1, 2, 3...
+    relacionadas: [RANK]
+
+  - nombre: ORDERBY
+    sesiones: [5]
+    nivel: Avanzado
+    retorna: Modificador
+    uso: [Medida]
+    que_es: >-
+      Define el orden de las filas dentro de una función de ventana.
+    sintaxis: |
+      ORDERBY(<expresión1> [, ASC|DESC] [, <expresión2> [, ASC|DESC]] ...)
+    parametros: |
+      - **expresión**: columna o medida.
+    como_funciona: >-
+      Solo se usa como argumento de OFFSET, WINDOW, INDEX, RANK y ROWNUMBER.
+    cuando_no_funciona: |
+      - Fuera de esas funciones da error.
+    ejemplo: |
+      ORDERBY(Calendario[AñoMes], ASC)
+    resultado: >-
+      Ordena por mes ascendente.
+    relacionadas: [PARTITIONBY, OFFSET]
+
+  - nombre: PARTITIONBY
+    sesiones: [5]
+    nivel: Avanzado
+    retorna: Modificador
+    uso: [Medida]
+    que_es: >-
+      Divide las filas en grupos donde la función de ventana se reinicia.
+    sintaxis: |
+      PARTITIONBY(<columna1> [, <columna2>, ...])
+    parametros: |
+      - **columna**: debe estar en la relación.
+    como_funciona: >-
+      Como PARTITION BY en SQL.
+    cuando_no_funciona: |
+      - Solo dentro de funciones de ventana.
+    ejemplo: |
+      PARTITIONBY(Calendario[Año])
+    resultado: >-
+      El cálculo se reinicia cada año.
+    relacionadas: [ORDERBY, MATCHBY]
+
+  - nombre: MATCHBY
+    sesiones: []
+    nivel: Avanzado
+    retorna: Modificador
+    uso: [Medida]
+    que_es: >-
+      Indica qué columnas identifican de forma única la fila actual en funciones de ventana.
+    sintaxis: |
+      MATCHBY(<columna1> [, ...])
+    parametros: |
+      - **columna**: llaves de la fila.
+    como_funciona: >-
+      Se necesita cuando DAX no puede deducir la fila actual (tablas sin llave única).
+    cuando_no_funciona: |
+      - Solo dentro de funciones de ventana.
+    ejemplo: |
+      MATCHBY(Ventas[IdVenta])
+    resultado: >-
+      Identifica cada venta por su Id.
+    relacionadas: [PARTITIONBY]

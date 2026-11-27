@@ -1,0 +1,150 @@
+categoria: Consultas DAX (DAX Studio y vista de consultas)
+slug: consultas
+descripcion: >-
+  Instrucciones para escribir consultas que devuelven tablas, probar medidas y analizar el modelo
+  desde DAX Studio o la vista de consultas DAX de Power BI Desktop.
+funciones:
+
+  - nombre: EVALUATE
+    sesiones: [10]
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Consulta]
+    que_es: >-
+      Instrucción que ejecuta una expresión de tabla y muestra el resultado.
+    sintaxis: |
+      EVALUATE <expresión_de_tabla>
+    parametros: |
+      - **expresión_de_tabla**: cualquier tabla (nombre de tabla, FILTER, SUMMARIZECOLUMNS, ROW, { }...).
+    como_funciona: >-
+      Es el punto de partida de toda consulta. Se pueden poner varios EVALUATE en la misma consulta.
+    cuando_no_funciona: |
+      - Si la expresión devuelve un escalar, error: envolver en { } o ROW().
+    ejemplo: |
+      EVALUATE
+      TOPN(10, Productos, [Ventas Totales], DESC)
+
+      EVALUATE { [Ventas Totales] }
+    resultado: >-
+      Los 10 productos más vendidos; y el total como tabla de una celda.
+    relacionadas: [DEFINE, ORDER BY, SUMMARIZECOLUMNS, ROW]
+
+  - nombre: DEFINE
+    sesiones: [10]
+    nivel: Intermedio
+    retorna: Concepto
+    uso: [Consulta]
+    que_es: >-
+      Bloque para declarar medidas, variables, tablas, columnas o funciones que existen solo durante la consulta.
+    sintaxis: |
+      DEFINE
+          MEASURE <Tabla>[<Nombre>] = <expresión>
+          VAR <nombre> = <expresión>
+          TABLE <Nombre> = <expresión_tabla>
+          COLUMN <Tabla>[<Nombre>] = <expresión>
+          FUNCTION <Nombre> = (<parámetros>) => <expresión>
+      EVALUATE ...
+    parametros: |
+      - Las definiciones van antes del primer EVALUATE.
+    como_funciona: >-
+      Permite probar una medida nueva sin modificar el modelo. En la vista de consultas DAX existe la opción
+      "Actualizar modelo" para pasar las medidas definidas al modelo.
+    cuando_no_funciona: |
+      - Si la medida ya existe en el modelo, la definición de la consulta la reemplaza solo durante la consulta (útil para comparar versiones).
+    ejemplo: |
+      DEFINE
+          MEASURE Ventas[Ticket Promedio] = DIVIDE([Ventas Totales], DISTINCTCOUNT(Ventas[IdVenta]))
+      EVALUATE
+      SUMMARIZECOLUMNS(Clientes[Ciudad], "Ticket", [Ticket Promedio])
+    resultado: >-
+      Ticket promedio por ciudad, sin tocar el modelo.
+    relacionadas: [EVALUATE, FUNCTION (funciones definidas por el usuario)]
+
+  - nombre: ORDER BY
+    sesiones: [10]
+    nivel: Básico
+    retorna: Concepto
+    uso: [Consulta]
+    que_es: >-
+      Ordena el resultado de un EVALUATE.
+    sintaxis: |
+      EVALUATE <tabla>
+      ORDER BY <expresión1> [ASC|DESC] [, <expresión2> [ASC|DESC]]
+    parametros: |
+      - **expresión**: columna del resultado.
+    como_funciona: >-
+      Igual que en SQL.
+    cuando_no_funciona: |
+      - Solo se puede ordenar por columnas que estén en el resultado.
+    ejemplo: |
+      EVALUATE
+      SUMMARIZECOLUMNS(Productos[Categoria], "Ventas", [Ventas Totales])
+      ORDER BY [Ventas] DESC
+    resultado: >-
+      Categorías de mayor a menor venta.
+    relacionadas: [EVALUATE, START AT]
+
+  - nombre: START AT
+    sesiones: []
+    nivel: Intermedio
+    retorna: Concepto
+    uso: [Consulta]
+    que_es: >-
+      Indica desde qué valor empieza el resultado ordenado (paginación).
+    sintaxis: |
+      ORDER BY <columna> START AT <valor>
+    parametros: |
+      - **valor**: uno por cada columna de ORDER BY.
+    como_funciona: >-
+      Útil para paginar resultados grandes.
+    cuando_no_funciona: |
+      - Requiere ORDER BY.
+    ejemplo: |
+      EVALUATE Clientes
+      ORDER BY Clientes[Cliente] START AT "M"
+    resultado: >-
+      Clientes desde la letra M.
+    relacionadas: [ORDER BY]
+
+  - nombre: INFO.VIEW.MEASURES
+    sesiones: [10]
+    nivel: Avanzado
+    retorna: Tabla
+    uso: [Consulta]
+    que_es: >-
+      Lista todas las medidas del modelo con su expresión, tabla, formato y descripción.
+    sintaxis: |
+      INFO.VIEW.MEASURES()
+    parametros: |
+      - No tiene parámetros. Existen también INFO.VIEW.TABLES(), INFO.VIEW.COLUMNS() e INFO.VIEW.RELATIONSHIPS().
+    como_funciona: >-
+      Documenta el modelo automáticamente; el resultado se puede copiar a Excel.
+    cuando_no_funciona: |
+      - Las funciones INFO.* (sin VIEW) exigen permisos de administrador del modelo y no sirven en tablas calculadas; las INFO.VIEW.* sí. En versiones antiguas de Power BI Desktop no existen.
+    ejemplo: |
+      EVALUATE
+      SELECTCOLUMNS(INFO.VIEW.MEASURES(), "Medida", [Name], "Tabla", [Table], "Fórmula", [Expression])
+    resultado: >-
+      Diccionario de medidas del modelo.
+    relacionadas: [EVALUATE]
+
+  - nombre: EVALUATEANDLOG
+    sesiones: [10]
+    nivel: Avanzado
+    retorna: Escalar o Tabla
+    uso: [Medida, Depuración]
+    que_es: >-
+      Devuelve el mismo resultado de la expresión, y además registra los valores intermedios para depurar.
+    sintaxis: |
+      EVALUATEANDLOG(<expresión> [, "<etiqueta>"] [, <máx_filas>])
+    parametros: |
+      - **etiqueta**: nombre para identificar el registro.
+    como_funciona: >-
+      Los registros se ven con DAX Debug Output o con el seguimiento (trace) en DAX Studio.
+    cuando_no_funciona: |
+      - Solo registra en Power BI Desktop; quitarla antes de publicar porque afecta el rendimiento.
+    ejemplo: |
+      Margen Debug = EVALUATEANDLOG([Ventas Totales] - [Costo Total], "margen")
+    resultado: >-
+      Mismo margen, con un registro de cómo se calculó en cada celda.
+    relacionadas: [VAR / RETURN]

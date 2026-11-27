@@ -1,0 +1,223 @@
+categoria: Cálculos visuales
+slug: calculos-visuales
+descripcion: >-
+  Funciones que solo existen dentro de un cálculo visual (botón "Nuevo cálculo" en un visual). Operan sobre
+  la cuadrícula del visual, no sobre el modelo, y simplifican acumulados, promedios móviles y comparaciones.
+funciones:
+
+  - nombre: RUNNINGSUM
+    sesiones: [5]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Cálculo visual]
+    que_es: >-
+      Suma acumulada a lo largo de un eje del visual.
+    sintaxis: |
+      RUNNINGSUM(<columna> [, <eje>] [, <blanks>] [, <reset>])
+    parametros: |
+      - **columna**: un campo del visual (por ejemplo [Ventas Totales]).
+      - **eje**: ROWS (por defecto), COLUMNS, ROWS COLUMNS, COLUMNS ROWS.
+      - **reset**: HIGHESTPARENT, LOWESTPARENT o un número de nivel para reiniciar.
+    como_funciona: >-
+      Recorre las filas del visual en el orden mostrado y va sumando.
+    cuando_no_funciona: |
+      - No se puede reutilizar en otros visuales (vive solo en ese visual).
+      - Si se ordena el visual por otra columna, el acumulado cambia.
+    ejemplo: |
+      Acumulado = RUNNINGSUM([Ventas Totales])
+      Acumulado por Año = RUNNINGSUM([Ventas Totales], HIGHESTPARENT)
+    resultado: >-
+      Acumulado continuo y acumulado que se reinicia en cada año de la jerarquía.
+    relacionadas: [MOVINGAVERAGE, TOTALYTD, WINDOW]
+
+  - nombre: MOVINGAVERAGE
+    sesiones: [5]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Cálculo visual]
+    que_es: >-
+      Promedio móvil de n elementos en el eje del visual.
+    sintaxis: |
+      MOVINGAVERAGE(<columna>, <tamaño_ventana> [, <incluir_actual>] [, <eje>] [, <blanks>] [, <reset>])
+    parametros: |
+      - **tamaño_ventana**: número de filas.
+      - **incluir_actual**: VERDADERO por defecto.
+    como_funciona: >-
+      Suaviza series de tiempo para ver tendencia.
+    cuando_no_funciona: |
+      - Las primeras filas promedian menos elementos (no hay suficientes anteriores).
+    ejemplo: |
+      Promedio Móvil 3 = MOVINGAVERAGE([Ventas Totales], 3)
+    resultado: >-
+      Promedio de los últimos 3 meses visibles.
+    relacionadas: [RUNNINGSUM, DATESINPERIOD]
+
+  - nombre: PREVIOUS
+    sesiones: [5]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Cálculo visual]
+    que_es: >-
+      Valor de la fila anterior en el visual.
+    sintaxis: |
+      PREVIOUS(<columna> [, <pasos>] [, <eje>] [, <blanks>] [, <reset>])
+    parametros: |
+      - **pasos**: por defecto 1.
+    como_funciona: >-
+      Variaciones período a período sin escribir inteligencia de tiempo.
+    cuando_no_funciona: |
+      - En la primera fila devuelve vacío.
+    ejemplo: |
+      Variación vs Anterior = [Ventas Totales] - PREVIOUS([Ventas Totales])
+    resultado: >-
+      Cambio respecto a la fila anterior.
+    relacionadas: [NEXT, OFFSET]
+
+  - nombre: NEXT
+    sesiones: []
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Cálculo visual]
+    que_es: >-
+      Valor de la fila siguiente en el visual.
+    sintaxis: |
+      NEXT(<columna> [, <pasos>] [, <eje>] [, <blanks>] [, <reset>])
+    parametros: |
+      - **pasos**: por defecto 1.
+    como_funciona: >-
+      Contrapartida de PREVIOUS.
+    cuando_no_funciona: |
+      - En la última fila devuelve vacío.
+    ejemplo: |
+      Siguiente = NEXT([Ventas Totales])
+    resultado: >-
+      Valor de la siguiente fila.
+    relacionadas: [PREVIOUS]
+
+  - nombre: FIRST
+    sesiones: []
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Cálculo visual]
+    que_es: >-
+      Valor de la primera fila del eje.
+    sintaxis: |
+      FIRST(<columna> [, <eje>] [, <blanks>] [, <reset>])
+    parametros: |
+      - **reset**: para reiniciar por nivel.
+    como_funciona: >-
+      Útil para índices base 100.
+    cuando_no_funciona: |
+      - Depende del orden del visual.
+    ejemplo: |
+      Índice Base 100 = DIVIDE([Ventas Totales], FIRST([Ventas Totales])) * 100
+    resultado: >-
+      100 en el primer mes y la evolución relativa después.
+    relacionadas: [LAST]
+
+  - nombre: LAST
+    sesiones: []
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Cálculo visual]
+    que_es: >-
+      Valor de la última fila del eje.
+    sintaxis: |
+      LAST(<columna> [, <eje>] [, <blanks>] [, <reset>])
+    parametros: |
+      - Igual que FIRST.
+    como_funciona: >-
+      Comparar cada fila con el último valor.
+    cuando_no_funciona: |
+      - Depende del orden del visual.
+    ejemplo: |
+      vs Último = [Ventas Totales] - LAST([Ventas Totales])
+    resultado: >-
+      Diferencia contra el último periodo visible.
+    relacionadas: [FIRST]
+
+  - nombre: COLLAPSE
+    sesiones: []
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Cálculo visual]
+    que_es: >-
+      Evalúa una expresión en el nivel padre de la jerarquía del visual.
+    sintaxis: |
+      COLLAPSE(<expresión>, <eje> [, <niveles>])
+    parametros: |
+      - **niveles**: cuántos niveles subir. COLLAPSEALL sube hasta el total.
+    como_funciona: >-
+      Porcentaje del padre en una matriz sin ALL ni ISINSCOPE.
+    cuando_no_funciona: |
+      - Solo en cálculos visuales.
+    ejemplo: |
+      % del Padre = DIVIDE([Ventas Totales], COLLAPSE([Ventas Totales], ROWS))
+      % del Total = DIVIDE([Ventas Totales], COLLAPSEALL([Ventas Totales], ROWS))
+    resultado: >-
+      Participación de cada fila sobre su padre y sobre el total.
+    relacionadas: [COLLAPSEALL, EXPAND, ISINSCOPE]
+
+  - nombre: COLLAPSEALL
+    sesiones: []
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Cálculo visual]
+    que_es: >-
+      Evalúa una expresión en el total general del eje.
+    sintaxis: |
+      COLLAPSEALL(<expresión>, <eje>)
+    parametros: |
+      - **eje**: ROWS o COLUMNS.
+    como_funciona: >-
+      Denominador del "% del total".
+    cuando_no_funciona: |
+      - Solo en cálculos visuales.
+    ejemplo: |
+      % Total = DIVIDE([Ventas Totales], COLLAPSEALL([Ventas Totales], ROWS))
+    resultado: >-
+      Participación sobre el total.
+    relacionadas: [COLLAPSE]
+
+  - nombre: EXPAND
+    sesiones: []
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Cálculo visual]
+    que_es: >-
+      Evalúa una expresión en el nivel hijo (más detallado) y la agrega.
+    sintaxis: |
+      EXPAND(<eje> [, <niveles>])                  -- devuelve el contexto hijo (para iteradores)
+      EXPAND(<expresión>, <eje> [, <niveles>])     -- evalúa la expresión en ese contexto
+    parametros: |
+      - EXPANDALL baja hasta el nivel más detallado.
+    como_funciona: >-
+      Por ejemplo, promedio de los meses dentro de cada año en una matriz.
+    cuando_no_funciona: |
+      - Solo en cálculos visuales.
+    ejemplo: |
+      Promedio de Meses = AVERAGEX(EXPAND(ROWS), [Ventas Totales])
+    resultado: >-
+      En la fila del año, el promedio de sus meses.
+    relacionadas: [COLLAPSE, EXPANDALL]
+
+  - nombre: LOOKUP
+    sesiones: []
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Cálculo visual]
+    que_es: >-
+      Busca el valor de una expresión en otra celda de la cuadrícula del visual.
+    sintaxis: |
+      LOOKUP(<expresión>, <columna1>, <valor1> [, ...])
+    parametros: |
+      - **columna / valor**: coordenadas de la celda buscada.
+    como_funciona: >-
+      Compara contra una categoría fija (por ejemplo, contra Bogotá). LOOKUPWITHTOTALS también busca en totales.
+    cuando_no_funciona: |
+      - Si la coordenada no está en el visual, devuelve vacío.
+    ejemplo: |
+      vs Bogotá = [Ventas Totales] - LOOKUP([Ventas Totales], [Ciudad], "Bogotá")
+    resultado: >-
+      Diferencia de cada ciudad frente a Bogotá.
+    relacionadas: [LOOKUPVALUE]

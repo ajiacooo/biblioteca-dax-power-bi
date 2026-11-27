@@ -1,0 +1,656 @@
+categoria: Estadísticas
+slug: estadisticas
+descripcion: >-
+  Tendencia central, dispersión, percentiles, distribuciones de probabilidad, intervalos de confianza
+  y regresión lineal directamente en el modelo.
+funciones:
+
+  - nombre: MEDIAN
+    sesiones: [7]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Valor central de una columna.
+    sintaxis: |
+      MEDIAN(<columna>)
+    parametros: |
+      - **columna**: numérica.
+    como_funciona: >-
+      Ordena los valores visibles y toma el del medio (o el promedio de los dos centrales).
+    cuando_no_funciona: |
+      - Ignora BLANK; no acepta expresiones (usar MEDIANX).
+    ejemplo: |
+      Monto Mediano = MEDIAN(Ventas[Monto])
+    resultado: >-
+      Si el promedio es mucho mayor que la mediana, hay ventas atípicas grandes (sesgo a la derecha).
+    relacionadas: [MEDIANX, AVERAGE, PERCENTILE.INC]
+
+  - nombre: PERCENTILE.INC
+    sesiones: [7]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Percentil k de una columna, con k entre 0 y 1 (incluidos).
+    sintaxis: |
+      PERCENTILE.INC(<columna>, <k>)
+    parametros: |
+      - **k**: 0.25 = primer cuartil, 0.5 = mediana, 0.9 = percentil 90.
+    como_funciona: >-
+      Interpola entre valores. Equivale a PERCENTIL.INC de Excel.
+    cuando_no_funciona: |
+      - k fuera de [0, 1] → error.
+    ejemplo: |
+      Q1 = PERCENTILE.INC(Ventas[Monto], 0.25)
+      Q3 = PERCENTILE.INC(Ventas[Monto], 0.75)
+      Límite Atípico = [Q3] + 1.5 * ([Q3] - [Q1])
+    resultado: >-
+      Umbral del método de rango intercuartílico para detectar atípicos.
+    relacionadas: [PERCENTILE.EXC, PERCENTILEX.INC, MEDIAN]
+
+  - nombre: PERCENTILE.EXC
+    sesiones: [7]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Percentil k, con k estrictamente entre 0 y 1.
+    sintaxis: |
+      PERCENTILE.EXC(<columna>, <k>)
+    parametros: |
+      - **k**: entre 0 y 1, sin incluir extremos.
+    como_funciona: >-
+      Usa otra regla de interpolación; en muestras pequeñas da valores algo distintos a .INC.
+    cuando_no_funciona: |
+      - Con pocos datos, k muy cercanos a 0 o 1 dan error.
+    ejemplo: |
+      P90 Exc = PERCENTILE.EXC(Ventas[Monto], 0.9)
+    resultado: >-
+      Percentil 90.
+    relacionadas: [PERCENTILE.INC]
+
+  - nombre: PERCENTILEX.INC
+    sesiones: [7]
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Percentil de una expresión evaluada por fila.
+    sintaxis: |
+      PERCENTILEX.INC(<tabla>, <expresión>, <k>)
+    parametros: |
+      - **tabla**: granularidad (por cliente, por mes...).
+    como_funciona: >-
+      Por ejemplo, el percentil 80 de las ventas por cliente. Existe también PERCENTILEX.EXC.
+    cuando_no_funciona: |
+      - k fuera de rango → error.
+    ejemplo: |
+      Umbral Top 20 % Clientes =
+      PERCENTILEX.INC(VALUES(Clientes[IdCliente]), [Ventas Totales], 0.8)
+    resultado: >-
+      Venta mínima para estar en el 20 % de mejores clientes.
+    relacionadas: [PERCENTILE.INC, MEDIANX]
+
+  - nombre: STDEV.S
+    sesiones: [7]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Desviación estándar muestral (divide por n - 1).
+    sintaxis: |
+      STDEV.S(<columna>)
+    parametros: |
+      - **columna**: numérica.
+    como_funciona: >-
+      Mide qué tanto se alejan los datos de su promedio. Úsela cuando los datos son una muestra.
+    cuando_no_funciona: |
+      - Con un solo dato da error (n - 1 = 0).
+      - No acepta expresiones (usar STDEVX.S).
+    ejemplo: |
+      Desv Monto = STDEV.S(Ventas[Monto])
+      Coef Variación = DIVIDE([Desv Monto], AVERAGE(Ventas[Monto]))
+    resultado: >-
+      Un CV mayor a 1 indica ventas muy dispersas.
+    relacionadas: [STDEV.P, STDEVX.S, VAR.S]
+
+  - nombre: STDEV.P
+    sesiones: [7]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Desviación estándar poblacional (divide por n).
+    sintaxis: |
+      STDEV.P(<columna>)
+    parametros: |
+      - **columna**: numérica.
+    como_funciona: >-
+      Cuando los datos son toda la población (todas las sedes, todos los meses del periodo).
+    cuando_no_funciona: |
+      - Con datos muestrales subestima la dispersión.
+    ejemplo: |
+      Desv Población = STDEV.P(Sedes[Ventas])
+    resultado: >-
+      Desviación de todas las sedes.
+    relacionadas: [STDEV.S, STDEVX.P]
+
+  - nombre: STDEVX.S
+    sesiones: [7]
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Desviación estándar muestral de una expresión evaluada por fila.
+    sintaxis: |
+      STDEVX.S(<tabla>, <expresión>)
+    parametros: |
+      - **tabla**: granularidad.
+    como_funciona: >-
+      Por ejemplo, volatilidad de las ventas mensuales. Existe también STDEVX.P.
+    cuando_no_funciona: |
+      - Menos de dos filas → error.
+    ejemplo: |
+      Volatilidad Mensual = STDEVX.S(VALUES(Calendario[AñoMes]), [Ventas Totales])
+    resultado: >-
+      Qué tanto varían las ventas de un mes a otro.
+    relacionadas: [STDEV.S, AVERAGEX]
+
+  - nombre: STDEVX.P
+    sesiones: []
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Desviación estándar poblacional de una expresión por fila.
+    sintaxis: |
+      STDEVX.P(<tabla>, <expresión>)
+    parametros: |
+      - Igual que STDEVX.S.
+    como_funciona: >-
+      Divide por n.
+    cuando_no_funciona: |
+      - Tabla vacía → BLANK.
+    ejemplo: |
+      Desv Sedes = STDEVX.P(VALUES(Sedes[IdSede]), [Ventas Totales])
+    resultado: >-
+      Dispersión entre sedes.
+    relacionadas: [STDEVX.S]
+
+  - nombre: VAR.S
+    sesiones: [7]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Varianza muestral.
+    sintaxis: |
+      VAR.S(<columna>)
+    parametros: |
+      - **columna**: numérica.
+    como_funciona: >-
+      Desviación estándar al cuadrado. Existen también VAR.P, VARX.S y VARX.P.
+    cuando_no_funciona: |
+      - Está en unidades al cuadrado: difícil de interpretar directamente.
+    ejemplo: |
+      Varianza Monto = VAR.S(Ventas[Monto])
+    resultado: >-
+      Varianza de los montos.
+    relacionadas: [STDEV.S, VAR.P, VARX.S]
+
+  - nombre: VAR.P
+    sesiones: [7]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Varianza poblacional.
+    sintaxis: |
+      VAR.P(<columna>)
+    parametros: |
+      - **columna**: numérica.
+    como_funciona: >-
+      Divide por n.
+    cuando_no_funciona: |
+      - Con muestras subestima la varianza.
+    ejemplo: |
+      Varianza Pob = VAR.P(Sedes[Ventas])
+    resultado: >-
+      Varianza poblacional.
+    relacionadas: [VAR.S]
+
+  - nombre: VARX.S
+    sesiones: []
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Varianza muestral de una expresión por fila.
+    sintaxis: |
+      VARX.S(<tabla>, <expresión>)
+    parametros: |
+      - **tabla / expresión**: como STDEVX.S.
+    como_funciona: >-
+      Base para medir riesgo de portafolios.
+    cuando_no_funciona: |
+      - Menos de dos filas → error.
+    ejemplo: |
+      Varianza Retornos = VARX.S(Retornos, Retornos[RetornoMensual])
+    resultado: >-
+      Varianza de los retornos.
+    relacionadas: [VAR.S, STDEVX.S]
+
+  - nombre: GEOMEAN
+    sesiones: [7]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Media geométrica de una columna.
+    sintaxis: |
+      GEOMEAN(<columna>)
+    parametros: |
+      - **columna**: valores positivos.
+    como_funciona: >-
+      Raíz n-ésima del producto; es el promedio correcto para tasas de crecimiento.
+    cuando_no_funciona: |
+      - Valores ≤ 0 → error. Para tasas usar factores (1 + tasa).
+    ejemplo: |
+      Crecimiento Promedio = GEOMEAN(Crecimiento[Factor]) - 1
+    resultado: >-
+      Tasa promedio compuesta por periodo.
+    relacionadas: [GEOMEANX, PRODUCT, RRI]
+
+  - nombre: GEOMEANX
+    sesiones: []
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Media geométrica de una expresión por fila.
+    sintaxis: |
+      GEOMEANX(<tabla>, <expresión>)
+    parametros: |
+      - **expresión**: debe dar valores positivos.
+    como_funciona: >-
+      Igual a GEOMEAN con iteración.
+    cuando_no_funciona: |
+      - Valores ≤ 0 → error.
+    ejemplo: |
+      Retorno Promedio = GEOMEANX(Retornos, 1 + Retornos[RetornoMensual]) - 1
+    resultado: >-
+      Retorno mensual promedio compuesto.
+    relacionadas: [GEOMEAN, PRODUCTX]
+
+  - nombre: NORM.DIST
+    sesiones: [7]
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Distribución normal para una media y desviación dadas.
+    sintaxis: |
+      NORM.DIST(<x>, <media>, <desv_estándar>, <acumulada>)
+    parametros: |
+      - **acumulada**: VERDADERO = probabilidad acumulada P(X ≤ x); FALSO = densidad.
+    como_funciona: >-
+      Permite estimar probabilidades bajo supuesto de normalidad.
+    cuando_no_funciona: |
+      - desv_estándar ≤ 0 → error.
+      - Si los datos están muy sesgados (ingresos, ventas) el supuesto de normalidad falla.
+    ejemplo: |
+      Prob Superar Meta =
+      1 - NORM.DIST([Meta], AVERAGE(Ventas[Monto]), STDEV.S(Ventas[Monto]), TRUE)
+    resultado: >-
+      Probabilidad estimada de que una venta supere la meta.
+    relacionadas: [NORM.INV, NORM.S.DIST]
+
+  - nombre: NORM.INV
+    sesiones: [7]
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Inversa de la normal - el valor x que deja una probabilidad acumulada dada.
+    sintaxis: |
+      NORM.INV(<probabilidad>, <media>, <desv_estándar>)
+    parametros: |
+      - **probabilidad**: entre 0 y 1.
+    como_funciona: >-
+      Útil para simulaciones con RAND y para umbrales (Valor en Riesgo).
+    cuando_no_funciona: |
+      - Probabilidad 0 o 1 → error.
+    ejemplo: |
+      VaR 95 = NORM.INV(0.05, [Retorno Promedio], [Volatilidad])
+    resultado: >-
+      Pérdida que solo se supera el 5 % de las veces.
+    relacionadas: [NORM.DIST, NORM.S.INV, RAND]
+
+  - nombre: NORM.S.DIST
+    sesiones: [7]
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Distribución normal estándar (media 0, desviación 1).
+    sintaxis: |
+      NORM.S.DIST(<z>, <acumulada>)
+    parametros: |
+      - **z**: valor estandarizado.
+    como_funciona: >-
+      Para valores p de pruebas z.
+    cuando_no_funciona: |
+      - Requiere estandarizar antes: z = (x - media) / desviación.
+    ejemplo: |
+      Valor p Dos Colas = 2 * (1 - NORM.S.DIST(ABS([Estadístico Z]), TRUE))
+    resultado: >-
+      Valor p de una prueba z bilateral.
+    relacionadas: [NORM.S.INV, NORM.DIST]
+
+  - nombre: NORM.S.INV
+    sesiones: [7]
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Inversa de la normal estándar (valor z crítico).
+    sintaxis: |
+      NORM.S.INV(<probabilidad>)
+    parametros: |
+      - **probabilidad**: entre 0 y 1.
+    como_funciona: >-
+      NORM.S.INV(0.975) = 1.96.
+    cuando_no_funciona: |
+      - Probabilidad 0 o 1 → error.
+    ejemplo: |
+      Z Crítico 95 = NORM.S.INV(0.975)
+    resultado: >-
+      1.96.
+    relacionadas: [NORM.S.DIST, CONFIDENCE.NORM]
+
+  - nombre: T.DIST
+    sesiones: [7]
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Distribución t de Student (cola izquierda).
+    sintaxis: |
+      T.DIST(<x>, <grados_libertad>, <acumulada>)
+    parametros: |
+      - **grados_libertad**: normalmente n - 1.
+    como_funciona: >-
+      Para pruebas con muestras pequeñas. Existen T.DIST.2T (dos colas) y T.DIST.RT (cola derecha).
+    cuando_no_funciona: |
+      - Grados de libertad < 1 → error.
+    ejemplo: |
+      Valor p t = T.DIST.2T(ABS([Estadístico t]), COUNTROWS(Ventas) - 1)
+    resultado: >-
+      Valor p bilateral.
+    relacionadas: [T.INV, T.INV.2T, CONFIDENCE.T]
+
+  - nombre: T.INV.2T
+    sesiones: [7]
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Valor t crítico de dos colas.
+    sintaxis: |
+      T.INV.2T(<probabilidad>, <grados_libertad>)
+    parametros: |
+      - **probabilidad**: nivel de significancia (0.05 para 95 %).
+    como_funciona: >-
+      Se usa para construir intervalos de confianza con t.
+    cuando_no_funciona: |
+      - Probabilidad fuera de (0, 1] → error.
+    ejemplo: |
+      t Crítico = T.INV.2T(0.05, 29)
+    resultado: >-
+      2.045 para n = 30.
+    relacionadas: [T.DIST, CONFIDENCE.T]
+
+  - nombre: T.INV
+    sesiones: []
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Inversa de la t de Student de cola izquierda.
+    sintaxis: |
+      T.INV(<probabilidad>, <grados_libertad>)
+    parametros: |
+      - **probabilidad**: entre 0 y 1.
+    como_funciona: >-
+      Para pruebas de una cola.
+    cuando_no_funciona: |
+      - Probabilidad 0 o 1 → error.
+    ejemplo: |
+      t Una Cola = T.INV(0.95, 29)
+    resultado: >-
+      1.699.
+    relacionadas: [T.INV.2T]
+
+  - nombre: CONFIDENCE.NORM
+    sesiones: [7]
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Margen de error de un intervalo de confianza para la media, con la normal.
+    sintaxis: |
+      CONFIDENCE.NORM(<alfa>, <desv_estándar>, <tamaño>)
+    parametros: |
+      - **alfa**: 0.05 para 95 %.
+    como_funciona: >-
+      z × desv / raíz(n). El intervalo es media ± margen.
+    cuando_no_funciona: |
+      - Con muestras pequeñas (n < 30) es mejor CONFIDENCE.T.
+    ejemplo: |
+      Margen Error = CONFIDENCE.NORM(0.05, STDEV.S(Ventas[Monto]), COUNTROWS(Ventas))
+      IC Inferior = AVERAGE(Ventas[Monto]) - [Margen Error]
+    resultado: >-
+      Límites del intervalo del 95 % para el monto promedio.
+    relacionadas: [CONFIDENCE.T, NORM.S.INV]
+
+  - nombre: CONFIDENCE.T
+    sesiones: [7]
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Margen de error de un intervalo de confianza con la t de Student.
+    sintaxis: |
+      CONFIDENCE.T(<alfa>, <desv_estándar>, <tamaño>)
+    parametros: |
+      - **tamaño**: mínimo 2.
+    como_funciona: >-
+      t crítico × desv / raíz(n).
+    cuando_no_funciona: |
+      - tamaño = 1 → error.
+    ejemplo: |
+      Margen Error t = CONFIDENCE.T(0.05, STDEV.S(Encuesta[Ingreso]), COUNTROWS(Encuesta))
+    resultado: >-
+      Margen del 95 % para el ingreso promedio.
+    relacionadas: [CONFIDENCE.NORM, T.INV.2T]
+
+  - nombre: POISSON.DIST
+    sesiones: []
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Probabilidad de un número de eventos en un intervalo, dado un promedio.
+    sintaxis: |
+      POISSON.DIST(<x>, <media>, <acumulada>)
+    parametros: |
+      - **x**: número de eventos.
+    como_funciona: >-
+      Modela llegadas (clientes por hora, reclamos por día).
+    cuando_no_funciona: |
+      - x o media negativos → error.
+    ejemplo: |
+      Prob 0 Reclamos = POISSON.DIST(0, [Reclamos Promedio Día], FALSE)
+    resultado: >-
+      Probabilidad de un día sin reclamos.
+    relacionadas: [EXPON.DIST]
+
+  - nombre: EXPON.DIST
+    sesiones: []
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Distribución exponencial (tiempo entre eventos).
+    sintaxis: |
+      EXPON.DIST(<x>, <lambda>, <acumulada>)
+    parametros: |
+      - **lambda**: tasa de eventos por unidad de tiempo.
+    como_funciona: >-
+      P(tiempo de espera ≤ x).
+    cuando_no_funciona: |
+      - lambda ≤ 0 → error.
+    ejemplo: |
+      Prob Atender en 5 min = EXPON.DIST(5, 0.2, TRUE)
+    resultado: >-
+      0.63.
+    relacionadas: [POISSON.DIST]
+
+  - nombre: RANK.EQ
+    sesiones: [7]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Columna calculada]
+    que_es: >-
+      Posición de un número dentro de una columna.
+    sintaxis: |
+      RANK.EQ(<valor>, <columna> [, <orden>])
+    parametros: |
+      - **orden**: 0 o DESC = mayor primero (por defecto); 1 o ASC = menor primero.
+    como_funciona: >-
+      Ranking simple en columnas calculadas; para medidas usar RANKX o RANK.
+    cuando_no_funciona: |
+      - No responde a filtros (es de columna).
+    ejemplo: |
+      Puesto Precio = RANK.EQ(Productos[Precio], Productos[Precio])
+    resultado: >-
+      1 para el producto más caro.
+    relacionadas: [RANKX, RANK]
+
+  - nombre: LINEST
+    sesiones: [7]
+    nivel: Avanzado
+    retorna: Tabla
+    uso: [Medida, Tabla calculada]
+    que_es: >-
+      Regresión lineal por mínimos cuadrados entre columnas del modelo.
+    sintaxis: |
+      LINEST(<columna_y>, <columna_x1> [, <columna_x2>, ...] [, <constante>])
+    parametros: |
+      - **constante**: VERDADERO (por defecto) estima intercepto.
+    como_funciona: >-
+      Devuelve una fila con Slope1, Slope2..., Intercept, errores estándar, CoefficientOfDetermination (R²),
+      StandardError, FStatistic, DegreesOfFreedom, RegressionSumOfSquares y ResidualSumOfSquares.
+    cuando_no_funciona: |
+      - Todas las columnas deben ser de la misma tabla (para expresiones o varias tablas, LINESTX).
+      - Multicolinealidad perfecta → error.
+    ejemplo: |
+      Pendiente Precio =
+      MAXX(LINEST(Ventas[Cantidad], Ventas[PrecioUnitario]), [Slope1])
+    resultado: >-
+      Cuántas unidades cambia la cantidad por cada peso de precio (una "elasticidad" lineal).
+    relacionadas: [LINESTX, SELECTCOLUMNS]
+
+  - nombre: LINESTX
+    sesiones: [7]
+    nivel: Avanzado
+    retorna: Tabla
+    uso: [Medida, Tabla calculada]
+    que_es: >-
+      Regresión lineal sobre expresiones evaluadas por fila.
+    sintaxis: |
+      LINESTX(<tabla>, <expresión_y>, <expresión_x1> [, ...] [, <constante>])
+    parametros: |
+      - **tabla**: granularidad de las observaciones.
+    como_funciona: >-
+      Igual que LINEST, pero permite usar medidas (por ejemplo, ventas vs. inversión en publicidad por mes).
+    cuando_no_funciona: |
+      - Con pocas observaciones los coeficientes no son confiables (revisar R² y errores estándar).
+    ejemplo: |
+      Regresión Mensual =
+      LINESTX(VALUES(Calendario[AñoMes]), [Ventas Totales], [Gasto Publicidad])
+
+      R2 =
+      MAXX(LINESTX(VALUES(Calendario[AñoMes]), [Ventas Totales], [Gasto Publicidad]), [CoefficientOfDetermination])
+    resultado: >-
+      Tabla de coeficientes y el R² como medida.
+    relacionadas: [LINEST, VALUES]
+
+  - nombre: SAMPLE
+    sesiones: [7, 8]
+    nivel: Avanzado
+    retorna: Tabla
+    uso: [Tabla calculada, Medida]
+    que_es: >-
+      Devuelve una muestra de n filas de una tabla.
+    sintaxis: |
+      SAMPLE(<n>, <tabla>, <orden_expr> [, <ASC|DESC> [, ...]])
+    parametros: |
+      - **orden_expr**: define el orden sobre el que se toma la muestra equiespaciada.
+    como_funciona: >-
+      Toma filas repartidas uniformemente según el orden (no es aleatoria pura).
+    cuando_no_funciona: |
+      - Para muestra aleatoria ordenar por una columna con RAND().
+    ejemplo: |
+      Muestra 100 = SAMPLE(100, Ventas, Ventas[Fecha], ASC)
+    resultado: >-
+      100 ventas distribuidas a lo largo del tiempo.
+    relacionadas: [TOPN, RAND]
+
+  - nombre: Moda y correlación (no existen en DAX)
+    sesiones: [7]
+    nivel: Avanzado
+    retorna: Concepto
+    uso: [Medida]
+    que_es: >-
+      DAX no trae MODE (moda) ni CORREL (correlación) como en Excel. Se construyen con iteradores, y para la
+      correlación también existe la medida rápida "Coeficiente de correlación".
+    sintaxis: |
+      -- Moda: el valor más frecuente
+      MINX(
+          TOPN(1, ADDCOLUMNS(VALUES(<columna>), "@Frecuencia", CALCULATE(COUNTROWS(<tabla>))), [@Frecuencia], DESC),
+          <columna>)
+
+      -- Correlación de Pearson entre dos columnas
+      VAR MX = AVERAGE(<x>)  VAR MY = AVERAGE(<y>)
+      RETURN DIVIDE(SUMX(<tabla>, (<x> - MX) * (<y> - MY)),
+                    SQRT(SUMX(<tabla>, (<x> - MX) ^ 2)) * SQRT(SUMX(<tabla>, (<y> - MY) ^ 2)))
+    parametros: |
+      - **columna / tabla**: la variable y la tabla donde se cuentan las frecuencias.
+      - **x, y**: columnas numéricas de la misma tabla.
+    como_funciona: >-
+      La moda arma una tabla virtual de valores con su frecuencia y se queda con el primero (TOPN); MINX resuelve
+      empates devolviendo el menor. La correlación aplica la fórmula de Pearson con SUMX, así responde a filtros
+      y segmentadores.
+    cuando_no_funciona: |
+      - Si hay empate en la moda, TOPN trae varias filas: MINX elige la menor (cambiar por MAXX o CONCATENATEX para mostrarlas todas).
+      - La correlación con muy pocas filas visibles (por ejemplo, un solo producto) no es interpretable.
+      - Correlación no es causalidad: complementar con el gráfico de dispersión.
+    ejemplo: |
+      Moda Cantidad =
+      MINX(
+          TOPN(1, ADDCOLUMNS(VALUES(Ventas[Cantidad]), "@Frecuencia", CALCULATE(COUNTROWS(Ventas))), [@Frecuencia], DESC),
+          Ventas[Cantidad])
+
+      Correlación Precio-Cantidad =
+      VAR MX = AVERAGE(Ventas[PrecioUnitario])
+      VAR MY = AVERAGE(Ventas[Cantidad])
+      VAR Cov = SUMX(Ventas, (Ventas[PrecioUnitario] - MX) * (Ventas[Cantidad] - MY))
+      VAR SX = SQRT(SUMX(Ventas, (Ventas[PrecioUnitario] - MX) ^ 2))
+      VAR SY = SQRT(SUMX(Ventas, (Ventas[Cantidad] - MY) ^ 2))
+      RETURN DIVIDE(Cov, SX * SY)
+    resultado: >-
+      Con los datos de ejemplo la moda de Cantidad es 1 (1.119 ventas) y la correlación precio-cantidad es -0.36:
+      a mayor precio, menos unidades por venta.
+    relacionadas: [TOPN, ADDCOLUMNS, SUMX, MEDIAN, STDEV.S, LINEST]

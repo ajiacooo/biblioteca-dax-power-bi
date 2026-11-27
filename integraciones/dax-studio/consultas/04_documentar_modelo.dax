@@ -1,0 +1,13 @@
+// 04 · Documentar el modelo con funciones INFO
+EVALUATE
+SELECTCOLUMNS(
+    INFO.VIEW.MEASURES(),
+    "Medida", [Name],
+    "Tabla", [Table],
+    "Carpeta", [DisplayFolder],
+    "Formato", [FormatString],
+    "Fórmula", [Expression]
+)
+ORDER BY [Tabla], [Medida]
+
+EVALUATE INFO.VIEW.RELATIONSHIPS()

@@ -1,0 +1,17 @@
+// 03 · Comparar dos versiones de una medida (correctitud y rendimiento)
+// Activa "Server Timings" antes de ejecutar y compara la duración de cada versión.
+DEFINE
+    // Versión A: FILTER sobre toda la tabla (lenta)
+    MEASURE Ventas[Grandes A] =
+        CALCULATE([Ventas Totales], FILTER(Ventas, Ventas[Monto] > 1000000))
+    // Versión B: filtro sobre una sola columna (rápida)
+    MEASURE Ventas[Grandes B] =
+        CALCULATE([Ventas Totales], KEEPFILTERS(Ventas[Monto] > 1000000))
+
+EVALUATE
+SUMMARIZECOLUMNS(
+    Productos[Categoria],
+    "A", [Grandes A],
+    "B", [Grandes B],
+    "¿Iguales?", [Grandes A] = [Grandes B]
+)

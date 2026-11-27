@@ -1,0 +1,14 @@
+# .gitignore recomendado para proyectos de Power BI (.pbip)
+# Renombra este archivo a ".gitignore" en la carpeta raíz del proyecto.
+
+# Configuración local y caché de datos (pesada y personal)
+**/.pbi/localSettings.json
+**/.pbi/cache.abf
+
+# Archivos .pbix (binarios: no se pueden comparar línea por línea)
+*.pbix
+
+# Datos crudos grandes o confidenciales
+datos_privados/
+*.xlsx~
+~$*

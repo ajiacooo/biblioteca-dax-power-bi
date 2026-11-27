@@ -1,0 +1,296 @@
+categoria: Agregación
+slug: agregacion
+descripcion: >-
+  Resumen una columna completa en un solo número (suma, promedio, conteo, mínimo, máximo).
+  Trabajan sobre las filas visibles en el contexto de filtro actual.
+funciones:
+
+  - nombre: SUM
+    sesiones: [1, 2]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Suma todos los números de una columna.
+    sintaxis: |
+      SUM(<columna>)
+    parametros: |
+      - **columna**: columna numérica de una tabla.
+    como_funciona: >-
+      Toma las filas visibles después de aplicar los filtros del visual y suma la columna.
+      Es un atajo de SUMX(Tabla, Tabla[Columna]).
+    cuando_no_funciona: |
+      - Solo acepta una columna, no una expresión: `SUM(Ventas[Cantidad] * Ventas[Precio])` da error → usar SUMX.
+      - Columnas de texto: error de tipo. Revisar el tipo de dato en Power Query.
+      - Ignora celdas vacías; si toda la columna está vacía devuelve BLANK, no 0.
+    ejemplo: |
+      Ventas Totales = SUM(Ventas[Monto])
+    resultado: >-
+      Total vendido, que se divide automáticamente por categoría, mes, ciudad, etc. según el visual.
+    relacionadas: [SUMX, CALCULATE, AVERAGE]
+
+  - nombre: AVERAGE
+    sesiones: [1, 2, 7]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Promedio aritmético de una columna numérica.
+    sintaxis: |
+      AVERAGE(<columna>)
+    parametros: |
+      - **columna**: columna numérica.
+    como_funciona: >-
+      Suma los valores no vacíos y divide por cuántos no vacíos hay. Los ceros sí cuentan; los BLANK no.
+    cuando_no_funciona: |
+      - No es el promedio "por cliente" o "por mes": promedia filas. Para promedio por grupo usar AVERAGEX sobre VALUES(...).
+      - No acepta expresiones (usar AVERAGEX).
+    ejemplo: |
+      Precio Promedio = AVERAGE(Ventas[PrecioUnitario])
+    resultado: >-
+      Precio unitario promedio de las líneas de venta visibles.
+    relacionadas: [AVERAGEX, AVERAGEA, MEDIAN]
+
+  - nombre: AVERAGEA
+    sesiones: []
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Promedio que también considera valores no numéricos (texto cuenta como 0, VERDADERO como 1).
+    sintaxis: |
+      AVERAGEA(<columna>)
+    parametros: |
+      - **columna**: columna de cualquier tipo.
+    como_funciona: >-
+      Convierte lógicos a 1/0 y texto a 0 antes de promediar; BLANK se ignora.
+    cuando_no_funciona: |
+      - En columnas numéricas da lo mismo que AVERAGE; solo tiene sentido en columnas mixtas o lógicas.
+    ejemplo: |
+      % Pedidos Con Descuento = AVERAGEA(Ventas[TieneDescuento])
+    resultado: >-
+      Si la columna es VERDADERO/FALSO, devuelve la proporción de pedidos con descuento.
+    relacionadas: [AVERAGE, COUNTA]
+
+  - nombre: MIN
+    sesiones: [1, 2, 7]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Valor más pequeño de una columna, o el menor entre dos valores.
+    sintaxis: |
+      MIN(<columna>)
+      MIN(<valor1>, <valor2>)
+    parametros: |
+      - **columna**: numérica, fecha o texto.
+      - **valor1, valor2**: dos expresiones escalares.
+    como_funciona: >-
+      Devuelve el mínimo de las filas visibles. Con dos argumentos actúa como un "el menor de".
+    cuando_no_funciona: |
+      - No acepta expresiones fila a fila (usar MINX).
+      - Con dos argumentos solo admite exactamente dos valores.
+    ejemplo: |
+      Primera Venta = MIN(Ventas[Fecha])
+    resultado: >-
+      Fecha de la primera venta en el contexto (por cliente, por producto...).
+    relacionadas: [MAX, MINX, FIRSTDATE]
+
+  - nombre: MAX
+    sesiones: [1, 2, 7]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Valor más grande de una columna, o el mayor entre dos valores.
+    sintaxis: |
+      MAX(<columna>)
+      MAX(<valor1>, <valor2>)
+    parametros: |
+      - **columna**: numérica, fecha o texto.
+      - **valor1, valor2**: dos expresiones escalares.
+    como_funciona: >-
+      Devuelve el máximo de las filas visibles. Muy usada para obtener "la última fecha del contexto".
+    cuando_no_funciona: |
+      - No acepta expresiones fila a fila (usar MAXX).
+    ejemplo: |
+      Ventas Acumuladas =
+      VAR UltimaFecha = MAX(Calendario[Fecha])
+      RETURN
+          CALCULATE([Ventas Totales], Calendario[Fecha] <= UltimaFecha, ALL(Calendario))
+    resultado: >-
+      Acumulado histórico hasta la fecha de cada celda.
+    relacionadas: [MIN, MAXX, LASTDATE]
+
+  - nombre: COUNT
+    sesiones: [1, 2]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Cuenta las celdas no vacías de una columna (números, fechas o texto).
+    sintaxis: |
+      COUNT(<columna>)
+    parametros: |
+      - **columna**: cualquier tipo excepto lógico (para lógicos usar COUNTA).
+    como_funciona: >-
+      Recorre las filas visibles y cuenta las que tienen valor. No cuenta BLANK.
+    cuando_no_funciona: |
+      - Cuenta repetidos: si un cliente compró 3 veces, cuenta 3. Para únicos usar DISTINCTCOUNT.
+      - Si quiere contar filas de la tabla, COUNTROWS es más claro y más rápido.
+    ejemplo: |
+      Líneas Con Descuento = COUNT(Ventas[Descuento])
+    resultado: >-
+      Número de líneas que tienen algún valor en Descuento.
+    relacionadas: [COUNTA, COUNTROWS, DISTINCTCOUNT]
+
+  - nombre: COUNTA
+    sesiones: [1]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Cuenta celdas no vacías de cualquier tipo, incluidos VERDADERO/FALSO.
+    sintaxis: |
+      COUNTA(<columna>)
+    parametros: |
+      - **columna**: cualquier tipo.
+    como_funciona: >-
+      Igual que COUNT pero también acepta columnas lógicas.
+    cuando_no_funciona: |
+      - Una cadena vacía "" sí cuenta (no es BLANK).
+    ejemplo: |
+      Clientes Con Correo = COUNTA(Clientes[Correo])
+    resultado: >-
+      Clientes que tienen correo registrado.
+    relacionadas: [COUNT, COUNTBLANK]
+
+  - nombre: COUNTROWS
+    sesiones: [1, 2, 8, 10]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Cuenta las filas de una tabla (física o virtual).
+    sintaxis: |
+      COUNTROWS([<tabla>])
+    parametros: |
+      - **tabla**: tabla del modelo o expresión de tabla (FILTER, VALUES...). Si se omite, usa la tabla de inicio de la medida.
+    como_funciona: >-
+      Cuenta las filas visibles en el contexto. Al aceptar tablas virtuales, combina muy bien con
+      FILTER y VALUES para contar cosas que cumplen condiciones.
+    cuando_no_funciona: |
+      - Si la tabla está vacía devuelve BLANK, no 0 (usar `+ 0` o COALESCE si se necesita el cero).
+    ejemplo: |
+      Número de Ventas = COUNTROWS(Ventas)
+      Ventas Grandes = COUNTROWS(FILTER(Ventas, Ventas[Monto] > 1000000))
+    resultado: >-
+      Cantidad de transacciones, y cuántas superan el millón.
+    relacionadas: [COUNT, FILTER, VALUES]
+
+  - nombre: COUNTBLANK
+    sesiones: [1]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Cuenta cuántas celdas vacías tiene una columna.
+    sintaxis: |
+      COUNTBLANK(<columna>)
+    parametros: |
+      - **columna**: cualquier tipo.
+    como_funciona: >-
+      Útil para auditar calidad de datos: cuántos registros llegaron sin un campo.
+    cuando_no_funciona: |
+      - Un 0 o una cadena "" no cuentan como vacío.
+    ejemplo: |
+      Ventas Sin Cliente = COUNTBLANK(Ventas[IdCliente])
+    resultado: >-
+      Número de ventas a las que les falta el cliente.
+    relacionadas: [COUNTA, ISBLANK]
+
+  - nombre: DISTINCTCOUNT
+    sesiones: [1, 2, 10]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Cuenta los valores distintos de una columna.
+    sintaxis: |
+      DISTINCTCOUNT(<columna>)
+    parametros: |
+      - **columna**: cualquier tipo.
+    como_funciona: >-
+      Cuenta valores únicos visibles. Si hay vacíos, el BLANK cuenta como un valor más.
+    cuando_no_funciona: |
+      - Incluye el BLANK como valor distinto; para excluirlo usar DISTINCTCOUNTNOBLANK.
+      - En tablas muy grandes puede ser lento; ver APPROXIMATEDISTINCTCOUNT en DirectQuery.
+    ejemplo: |
+      Clientes Activos = DISTINCTCOUNT(Ventas[IdCliente])
+    resultado: >-
+      Clientes únicos que compraron en el periodo filtrado.
+    relacionadas: [DISTINCTCOUNTNOBLANK, COUNTROWS, VALUES]
+
+  - nombre: DISTINCTCOUNTNOBLANK
+    sesiones: []
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Cuenta valores distintos sin contar el vacío.
+    sintaxis: |
+      DISTINCTCOUNTNOBLANK(<columna>)
+    parametros: |
+      - **columna**: cualquier tipo.
+    como_funciona: >-
+      Igual a DISTINCTCOUNT pero excluye BLANK del conteo.
+    cuando_no_funciona: |
+      - Si la columna nunca tiene vacíos, da lo mismo que DISTINCTCOUNT.
+    ejemplo: |
+      Vendedores Asignados = DISTINCTCOUNTNOBLANK(Ventas[IdVendedor])
+    resultado: >-
+      Vendedores únicos, sin contar las ventas sin vendedor.
+    relacionadas: [DISTINCTCOUNT]
+
+  - nombre: PRODUCT
+    sesiones: [6]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Multiplica todos los números de una columna.
+    sintaxis: |
+      PRODUCT(<columna>)
+    parametros: |
+      - **columna**: numérica.
+    como_funciona: >-
+      Útil para encadenar factores de crecimiento (1 + tasa) y obtener un crecimiento compuesto.
+    cuando_no_funciona: |
+      - Si hay tasas en formato 5 en vez de 0.05 el resultado explota.
+      - Los BLANK se ignoran.
+    ejemplo: |
+      Factor Inflación Acumulado = PRODUCT(Inflacion[Factor])   -- Factor = 1 + tasa mensual
+    resultado: >-
+      Por ejemplo 1.093 = 9.3 % de inflación acumulada en el periodo.
+    relacionadas: [PRODUCTX, GEOMEAN]
+
+  - nombre: APPROXIMATEDISTINCTCOUNT
+    sesiones: []
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Conteo de distintos aproximado, mucho más rápido en orígenes DirectQuery grandes.
+    sintaxis: |
+      APPROXIMATEDISTINCTCOUNT(<columna>)
+    parametros: |
+      - **columna**: columna del origen en DirectQuery.
+    como_funciona: >-
+      Delega en la base de datos un algoritmo aproximado (tipo HyperLogLog); el error suele ser menor a 2 %.
+    cuando_no_funciona: |
+      - Solo funciona con orígenes que lo soportan (Azure SQL, Synapse, Databricks...). En modo Importación da lo mismo que DISTINCTCOUNT o no está disponible.
+    ejemplo: |
+      Usuarios Aprox = APPROXIMATEDISTINCTCOUNT(Eventos[IdUsuario])
+    resultado: >-
+      Número aproximado de usuarios únicos en millones de eventos.
+    relacionadas: [DISTINCTCOUNT]

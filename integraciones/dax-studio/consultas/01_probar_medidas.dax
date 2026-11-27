@@ -1,0 +1,17 @@
+// 01 · Probar medidas sin tocar el modelo
+// Ejecutar con F5 en DAX Studio conectado al .pbix abierto
+DEFINE
+    MEASURE Ventas[Ticket Promedio] =
+        DIVIDE([Ventas Totales], [Número de Ventas])
+    MEASURE Ventas[Ticket Promedio AA] =
+        CALCULATE([Ticket Promedio], SAMEPERIODLASTYEAR(Calendario[Fecha]))
+
+EVALUATE
+SUMMARIZECOLUMNS(
+    Calendario[Año],
+    Calendario[Trimestre],
+    "Ventas", [Ventas Totales],
+    "Ticket", [Ticket Promedio],
+    "Ticket AA", [Ticket Promedio AA]
+)
+ORDER BY Calendario[Año], Calendario[Trimestre]

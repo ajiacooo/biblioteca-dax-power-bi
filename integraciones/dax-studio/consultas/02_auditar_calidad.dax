@@ -1,0 +1,20 @@
+// 02 · Auditoría rápida de calidad del modelo
+// Devuelve varias tablas de resultados (una pestaña por EVALUATE)
+
+// Ventas sin producto o sin cliente (relaciones rotas)
+EVALUATE
+ROW(
+    "Ventas sin producto", COUNTROWS(FILTER(Ventas, ISBLANK(RELATED(Productos[IdProducto])))),
+    "Ventas sin cliente",  COUNTROWS(FILTER(Ventas, ISBLANK(RELATED(Clientes[IdCliente])))),
+    "Montos negativos",    COUNTROWS(FILTER(Ventas, Ventas[Monto] < 0)),
+    "Envío antes de venta", COUNTROWS(FILTER(Ventas, Ventas[FechaEnvio] < Ventas[Fecha]))
+)
+
+// Rango de fechas de los hechos vs. calendario
+EVALUATE
+ROW(
+    "Primera venta", MIN(Ventas[Fecha]),
+    "Última venta",  MAX(Ventas[Fecha]),
+    "Inicio calendario", MIN(Calendario[Fecha]),
+    "Fin calendario",    MAX(Calendario[Fecha])
+)

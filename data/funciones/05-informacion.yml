@@ -1,0 +1,268 @@
+categoria: Información
+slug: informacion
+descripcion: >-
+  Preguntan algo sobre un valor o sobre el contexto (¿está vacío?, ¿es número?, ¿qué nivel de la jerarquía
+  estoy viendo?) y devuelven VERDADERO/FALSO o un dato del entorno.
+funciones:
+
+  - nombre: ISBLANK
+    sesiones: [2, 3]
+    nivel: Básico
+    retorna: Booleano
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      VERDADERO si el valor está vacío.
+    sintaxis: |
+      ISBLANK(<valor>)
+    parametros: |
+      - **valor**: columna, medida o expresión.
+    como_funciona: >-
+      Detecta ausencia de dato. Un 0 o una cadena vacía "" NO son BLANK.
+    cuando_no_funciona: |
+      - `ISBLANK(0)` es FALSO; si los ceros también deben tratarse como vacíos, usar `= BLANK()` o `= 0`.
+    ejemplo: |
+      Sin Ventas = ISBLANK([Ventas Totales])
+    resultado: >-
+      VERDADERO para productos que no vendieron en el periodo.
+    relacionadas: [BLANK, COALESCE]
+
+  - nombre: ISERROR
+    sesiones: []
+    nivel: Básico
+    retorna: Booleano
+    uso: [Columna calculada]
+    que_es: >-
+      VERDADERO si la expresión produce error.
+    sintaxis: |
+      ISERROR(<valor>)
+    parametros: |
+      - **valor**: expresión a probar.
+    como_funciona: >-
+      Útil para auditar conversiones en columnas.
+    cuando_no_funciona: |
+      - Es lenta en tablas grandes; preferir prevenir el error.
+    ejemplo: |
+      Fecha Inválida = ISERROR(DATEVALUE(Ventas[FechaTexto]))
+    resultado: >-
+      VERDADERO en filas con fecha mal escrita.
+    relacionadas: [IFERROR]
+
+  - nombre: ISNUMBER
+    sesiones: []
+    nivel: Básico
+    retorna: Booleano
+    uso: [Columna calculada]
+    que_es: >-
+      VERDADERO si el valor es numérico.
+    sintaxis: |
+      ISNUMBER(<valor>)
+    parametros: |
+      - **valor**: expresión.
+    como_funciona: >-
+      Verifica el tipo del valor.
+    cuando_no_funciona: |
+      - En una columna ya tipada como texto, "123" no es número: devuelve FALSO.
+    ejemplo: |
+      Código Numérico = ISNUMBER(IFERROR(VALUE(Productos[Codigo]), BLANK()))
+    resultado: >-
+      VERDADERO si el código se puede convertir a número.
+    relacionadas: [ISTEXT, VALUE]
+
+  - nombre: ISTEXT
+    sesiones: []
+    nivel: Básico
+    retorna: Booleano
+    uso: [Columna calculada]
+    que_es: >-
+      VERDADERO si el valor es texto.
+    sintaxis: |
+      ISTEXT(<valor>)
+    parametros: |
+      - **valor**: expresión.
+    como_funciona: >-
+      Verifica el tipo.
+    cuando_no_funciona: |
+      - BLANK no es texto: devuelve FALSO.
+    ejemplo: |
+      Es Texto = ISTEXT(Ventas[Referencia])
+    resultado: >-
+      VERDADERO/FALSO.
+    relacionadas: [ISNUMBER, ISNONTEXT]
+
+  - nombre: ISNONTEXT
+    sesiones: []
+    nivel: Básico
+    retorna: Booleano
+    uso: [Columna calculada]
+    que_es: >-
+      VERDADERO si el valor no es texto (incluye BLANK).
+    sintaxis: |
+      ISNONTEXT(<valor>)
+    parametros: |
+      - **valor**: expresión.
+    como_funciona: >-
+      Lo opuesto a ISTEXT.
+    cuando_no_funciona: |
+      - BLANK devuelve VERDADERO.
+    ejemplo: |
+      No Es Texto = ISNONTEXT(Ventas[Referencia])
+    resultado: >-
+      VERDADERO/FALSO.
+    relacionadas: [ISTEXT]
+
+  - nombre: ISLOGICAL
+    sesiones: []
+    nivel: Básico
+    retorna: Booleano
+    uso: [Columna calculada]
+    que_es: >-
+      VERDADERO si el valor es VERDADERO o FALSO.
+    sintaxis: |
+      ISLOGICAL(<valor>)
+    parametros: |
+      - **valor**: expresión.
+    como_funciona: >-
+      Verifica el tipo booleano.
+    cuando_no_funciona: |
+      - 1 y 0 no son lógicos.
+    ejemplo: |
+      Es Bandera = ISLOGICAL(Clientes[Activo])
+    resultado: >-
+      VERDADERO si la columna es booleana.
+    relacionadas: [ISNUMBER]
+
+  - nombre: ISINSCOPE
+    sesiones: [3]
+    nivel: Avanzado
+    retorna: Booleano
+    uso: [Medida]
+    que_es: >-
+      VERDADERO si la columna es el nivel actual de agrupación en el visual (por ejemplo, en una matriz).
+    sintaxis: |
+      ISINSCOPE(<columna>)
+    parametros: |
+      - **columna**: nivel de la jerarquía.
+    como_funciona: >-
+      Permite cálculos diferentes por nivel: % del padre en una matriz Categoría > Producto,
+      o mostrar algo solo en el detalle.
+    cuando_no_funciona: |
+      - Fuera de visuales que agrupan (por ejemplo, en una tarjeta) siempre es FALSO.
+    ejemplo: |
+      % del Padre =
+      SWITCH(TRUE(),
+          ISINSCOPE(Productos[Producto]),
+              DIVIDE([Ventas Totales], CALCULATE([Ventas Totales], REMOVEFILTERS(Productos[Producto]))),
+          ISINSCOPE(Productos[Categoria]),
+              DIVIDE([Ventas Totales], CALCULATE([Ventas Totales], REMOVEFILTERS(Productos[Categoria]))),
+          1)
+    resultado: >-
+      Cada producto como % de su categoría y cada categoría como % del total.
+    relacionadas: [HASONEVALUE, ISFILTERED]
+
+  - nombre: CONTAINS
+    sesiones: []
+    nivel: Intermedio
+    retorna: Booleano
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      VERDADERO si en una tabla existe al menos una fila con los valores indicados.
+    sintaxis: |
+      CONTAINS(<tabla>, <columna1>, <valor1> [, <columna2>, <valor2>, ...])
+    parametros: |
+      - **tabla**: dónde buscar.
+      - **columna / valor**: pares de condición.
+    como_funciona: >-
+      Versión antigua de CONTAINSROW / operador IN.
+    cuando_no_funciona: |
+      - Es menos legible que `IN`; preferir el operador.
+    ejemplo: |
+      Compró Este Año = CONTAINS(Ventas, Ventas[IdCliente], Clientes[IdCliente], Ventas[Año], 2025)
+    resultado: >-
+      VERDADERO si el cliente tiene ventas en 2025.
+    relacionadas: [CONTAINSROW, IN]
+
+  - nombre: CONTAINSROW
+    sesiones: []
+    nivel: Intermedio
+    retorna: Booleano
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      VERDADERO si una fila (tupla de valores) existe en una tabla. Es lo que hace el operador IN.
+    sintaxis: |
+      CONTAINSROW(<tabla>, <valor1> [, <valor2>, ...])
+      <valor> IN <tabla>
+    parametros: |
+      - **tabla**: tabla con tantas columnas como valores.
+    como_funciona: >-
+      Compara por posición de columnas.
+    cuando_no_funciona: |
+      - Si el número de valores no coincide con las columnas de la tabla da error.
+    ejemplo: |
+      Es Ciudad Principal = Clientes[Ciudad] IN {"Bogotá", "Medellín", "Cali"}
+    resultado: >-
+      VERDADERO para las tres ciudades.
+    relacionadas: [CONTAINS, Operadores DAX]
+
+  - nombre: USERPRINCIPALNAME
+    sesiones: []
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Medida, Seguridad RLS]
+    que_es: >-
+      Devuelve el correo del usuario que está viendo el informe.
+    sintaxis: |
+      USERPRINCIPALNAME()
+    parametros: |
+      - No tiene parámetros.
+    como_funciona: >-
+      Base de la seguridad a nivel de fila (RLS) dinámica: cada usuario ve solo sus filas.
+    cuando_no_funciona: |
+      - En Desktop devuelve el usuario de Windows/Power BI; para probar roles usar "Ver como".
+    ejemplo: |
+      -- Filtro DAX en el rol "Vendedor" sobre la tabla Vendedores
+      [Correo] = USERPRINCIPALNAME()
+    resultado: >-
+      Cada vendedor ve solo sus ventas en el servicio.
+    relacionadas: [USERNAME, LOOKUPVALUE]
+
+  - nombre: USERNAME
+    sesiones: []
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Medida, Seguridad RLS]
+    que_es: >-
+      Devuelve el nombre del usuario actual (en Desktop, DOMINIO\usuario; en el servicio, el correo).
+    sintaxis: |
+      USERNAME()
+    parametros: |
+      - No tiene parámetros.
+    como_funciona: >-
+      Similar a USERPRINCIPALNAME pero el formato cambia según el entorno.
+    cuando_no_funciona: |
+      - Por esa diferencia de formato, para RLS se recomienda USERPRINCIPALNAME.
+    ejemplo: |
+      Usuario = USERNAME()
+    resultado: >-
+      Nombre del usuario conectado.
+    relacionadas: [USERPRINCIPALNAME]
+
+  - nombre: ISEMPTY
+    sesiones: [8]
+    nivel: Intermedio
+    retorna: Booleano
+    uso: [Medida]
+    que_es: >-
+      VERDADERO si una tabla (física o virtual) no tiene filas.
+    sintaxis: |
+      ISEMPTY(<tabla>)
+    parametros: |
+      - **tabla**: expresión de tabla.
+    como_funciona: >-
+      Más eficiente que `COUNTROWS(...) = 0`.
+    cuando_no_funciona: |
+      - Recibe tablas, no columnas ni escalares.
+    ejemplo: |
+      Producto Sin Ventas = ISEMPTY(RELATEDTABLE(Ventas))
+    resultado: >-
+      VERDADERO para productos que nunca se vendieron (en columna calculada de Productos).
+    relacionadas: [COUNTROWS, RELATEDTABLE]

@@ -1,0 +1,113 @@
+categoria: Jerarquías padre-hijo
+slug: padre-hijo
+descripcion: >-
+  Para tablas donde cada fila apunta a su "padre" (organigramas, plan de cuentas contable, categorías anidadas).
+funciones:
+
+  - nombre: PATH
+    sesiones: []
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Columna calculada]
+    que_es: >-
+      Devuelve la ruta completa desde la raíz hasta la fila, como texto separado por barras.
+    sintaxis: |
+      PATH(<columna_id>, <columna_id_padre>)
+    parametros: |
+      - **columna_id**: llave de la fila.
+      - **columna_id_padre**: llave del padre (vacía en la raíz).
+    como_funciona: >-
+      Recorre la jerarquía hacia arriba y arma una cadena como "1|4|12".
+    cuando_no_funciona: |
+      - Si hay ciclos (A es padre de B y B de A) o ids repetidos, error.
+    ejemplo: |
+      Ruta = PATH(Cuentas[IdCuenta], Cuentas[IdPadre])
+    resultado: >-
+      Devuelve "1|11|1105" para la cuenta Caja.
+    relacionadas: [PATHITEM, PATHLENGTH, PATHCONTAINS]
+
+  - nombre: PATHITEM
+    sesiones: []
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Columna calculada]
+    que_es: >-
+      Devuelve el elemento en una posición de la ruta.
+    sintaxis: |
+      PATHITEM(<ruta>, <posición> [, <tipo>])
+    parametros: |
+      - **tipo**: 0 = texto (por defecto), 1 = entero.
+    como_funciona: >-
+      Con LOOKUPVALUE se arman columnas Nivel 1, Nivel 2, Nivel 3 para una jerarquía navegable.
+    cuando_no_funciona: |
+      - Si la posición no existe, devuelve BLANK.
+    ejemplo: |
+      Nivel 1 =
+      LOOKUPVALUE(Cuentas[Nombre], Cuentas[IdCuenta], PATHITEM(Cuentas[Ruta], 1, 1))
+    resultado: >-
+      Nombre de la cuenta raíz (por ejemplo "Activo").
+    relacionadas: [PATH, PATHITEMREVERSE, LOOKUPVALUE]
+
+  - nombre: PATHITEMREVERSE
+    sesiones: []
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Columna calculada]
+    que_es: >-
+      Igual que PATHITEM, contando desde el final.
+    sintaxis: |
+      PATHITEMREVERSE(<ruta>, <posición> [, <tipo>])
+    parametros: |
+      - **posición**: 1 = la propia fila, 2 = su padre.
+    como_funciona: >-
+      Obtiene el padre inmediato.
+    cuando_no_funciona: |
+      - Posición inexistente → BLANK.
+    ejemplo: |
+      Padre = PATHITEMREVERSE(Cuentas[Ruta], 2)
+    resultado: >-
+      Id del padre directo.
+    relacionadas: [PATHITEM]
+
+  - nombre: PATHLENGTH
+    sesiones: []
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Columna calculada]
+    que_es: >-
+      Número de niveles de la ruta.
+    sintaxis: |
+      PATHLENGTH(<ruta>)
+    parametros: |
+      - **ruta**: resultado de PATH.
+    como_funciona: >-
+      Indica la profundidad de cada fila.
+    cuando_no_funciona: |
+      - Sin casos comunes.
+    ejemplo: |
+      Profundidad = PATHLENGTH(Cuentas[Ruta])
+    resultado: >-
+      3 para una subcuenta.
+    relacionadas: [PATH]
+
+  - nombre: PATHCONTAINS
+    sesiones: []
+    nivel: Avanzado
+    retorna: Booleano
+    uso: [Columna calculada, Seguridad RLS]
+    que_es: >-
+      VERDADERO si un elemento está en la ruta.
+    sintaxis: |
+      PATHCONTAINS(<ruta>, <elemento>)
+    parametros: |
+      - **elemento**: id a buscar.
+    como_funciona: >-
+      Base de la seguridad jerárquica (un jefe ve a todo su equipo).
+    cuando_no_funciona: |
+      - El tipo del elemento debe coincidir con el de la ruta (texto).
+    ejemplo: |
+      -- Filtro de rol en Empleados
+      PATHCONTAINS(Empleados[Ruta], LOOKUPVALUE(Empleados[IdEmpleado], Empleados[Correo], USERPRINCIPALNAME()))
+    resultado: >-
+      Cada jefe ve su fila y la de todos sus subordinados.
+    relacionadas: [PATH, USERPRINCIPALNAME]

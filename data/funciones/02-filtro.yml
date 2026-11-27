@@ -1,0 +1,480 @@
+categoria: Filtro y contexto
+slug: filtro
+descripcion: >-
+  Las funciones que controlan qué filas "ve" una medida. CALCULATE es el centro: todas las demás
+  sirven para agregar, quitar o leer filtros.
+funciones:
+
+  - nombre: CALCULATE
+    sesiones: [2, 3, 4, 5]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Evalúa una expresión en un contexto de filtro modificado. Es la función más importante de DAX.
+    sintaxis: |
+      CALCULATE(<expresión> [, <filtro1> [, <filtro2> [, ...]]])
+    parametros: |
+      - **expresión**: medida o agregación a evaluar.
+      - **filtro**: condición booleana sobre una columna (`Productos[Categoria] = "Bicicletas"`), una tabla (FILTER, ALL, VALUES...) o un modificador (REMOVEFILTERS, USERELATIONSHIP, KEEPFILTERS, CROSSFILTER).
+    como_funciona: >-
+      1) Toma el contexto de filtro actual del visual. 2) Si se usa en contexto de fila (columna calculada
+      o iterador), convierte esa fila en filtro (transición de contexto). 3) Aplica cada argumento de filtro:
+      un filtro sobre una columna reemplaza el filtro existente sobre esa misma columna. Varios filtros
+      se combinan con Y. 4) Evalúa la expresión en ese nuevo contexto.
+    cuando_no_funciona: |
+      - Una condición booleana simple solo puede usar columnas de una tabla y no admite medidas: `CALCULATE([Ventas Totales], [Margen %] > 0.3)` da error. Usar `FILTER(VALUES(Productos[Producto]), [Margen %] > 0.3)`.
+      - Si el filtro reemplaza al del segmentador y se esperaba que se sumara, usar KEEPFILTERS.
+      - Si la expresión es una variable calculada antes, CALCULATE no la cambia (las variables son constantes).
+      - Condiciones con OR sobre columnas de tablas distintas requieren FILTER sobre una tabla que contenga ambas.
+    ejemplo: |
+      Ventas Bicicletas =
+      CALCULATE([Ventas Totales], Productos[Categoria] = "Bicicletas")
+
+      % Sobre Total =
+      DIVIDE([Ventas Totales], CALCULATE([Ventas Totales], ALL(Productos)))
+    resultado: >-
+      La primera siempre muestra ventas de bicicletas aunque el visual filtre otra categoría; la segunda da la participación de cada producto.
+    relacionadas: [FILTER, ALL, KEEPFILTERS, REMOVEFILTERS, CALCULATETABLE]
+
+  - nombre: CALCULATETABLE
+    sesiones: [3, 8]
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Medida, Tabla calculada]
+    que_es: >-
+      Igual que CALCULATE pero devuelve una tabla filtrada en lugar de un número.
+    sintaxis: |
+      CALCULATETABLE(<tabla> [, <filtro1> [, ...]])
+    parametros: |
+      - **tabla**: expresión de tabla.
+      - **filtro**: los mismos tipos de filtro que en CALCULATE.
+    como_funciona: >-
+      Modifica el contexto de filtro y devuelve las filas de la tabla que quedan visibles.
+    cuando_no_funciona: |
+      - No se puede poner directamente en una medida (una medida debe devolver un escalar): envolver en COUNTROWS, SUMX, etc.
+    ejemplo: |
+      Clientes 2025 =
+      CALCULATETABLE(VALUES(Ventas[IdCliente]), Calendario[Año] = 2025)
+    resultado: >-
+      Tabla con los clientes que compraron en 2025 (útil dentro de otras funciones).
+    relacionadas: [CALCULATE, FILTER]
+
+  - nombre: FILTER
+    sesiones: [2, 3, 8, 10]
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Medida, Tabla calculada]
+    que_es: >-
+      Devuelve las filas de una tabla que cumplen una condición. Es un iterador.
+    sintaxis: |
+      FILTER(<tabla>, <condición>)
+    parametros: |
+      - **tabla**: tabla o expresión de tabla a recorrer.
+      - **condición**: expresión booleana evaluada fila por fila (puede usar medidas).
+    como_funciona: >-
+      Recorre la tabla fila a fila (contexto de fila) y conserva las que dan VERDADERO. Se usa como
+      argumento de CALCULATE, COUNTROWS, SUMX o para crear tablas calculadas.
+    cuando_no_funciona: |
+      - FILTER sobre una tabla grande completa (`FILTER(Ventas, ...)`) es lento; preferir filtrar columnas: `FILTER(ALL(Ventas[Monto]), ...)` o un filtro booleano en CALCULATE.
+      - Dentro de CALCULATE, `FILTER(Ventas, ...)` respeta los filtros existentes; `FILTER(ALL(Ventas), ...)` los ignora: confundirlos cambia el resultado.
+    ejemplo: |
+      Clientes Top =
+      COUNTROWS(
+          FILTER(VALUES(Clientes[IdCliente]), [Ventas Totales] > 5000000)
+      )
+    resultado: >-
+      Cuántos clientes superan 5 millones en ventas en el contexto actual.
+    relacionadas: [CALCULATE, ALL, VALUES, COUNTROWS]
+
+  - nombre: ALL
+    sesiones: [2, 3]
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Medida, Tabla calculada]
+    que_es: >-
+      Quita los filtros de una tabla o de columnas específicas. También devuelve todas sus filas o valores.
+    sintaxis: |
+      ALL([<tabla> | <columna1> [, <columna2> [, ...]]])
+    parametros: |
+      - **tabla**: quita todos los filtros de esa tabla.
+      - **columna**: quita filtros solo de esas columnas (todas de la misma tabla).
+      - Sin argumentos (`ALL()`): solo dentro de CALCULATE, quita todos los filtros del modelo.
+    como_funciona: >-
+      Usada dentro de CALCULATE actúa como modificador que elimina filtros (para porcentajes del total).
+      Usada como tabla devuelve todas las filas, ignorando filtros (para rankings y denominadores).
+    cuando_no_funciona: |
+      - Quita también los filtros de los segmentadores; si se quiere respetarlos usar ALLSELECTED.
+      - No acepta columnas de tablas distintas en la misma llamada.
+    ejemplo: |
+      % Participación Categoría =
+      DIVIDE(
+          [Ventas Totales],
+          CALCULATE([Ventas Totales], ALL(Productos[Categoria]))
+      )
+    resultado: >-
+      Porcentaje de cada categoría sobre el total de todas las categorías.
+    relacionadas: [ALLSELECTED, ALLEXCEPT, REMOVEFILTERS, CALCULATE]
+
+  - nombre: ALLEXCEPT
+    sesiones: [3]
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Medida]
+    que_es: >-
+      Quita todos los filtros de una tabla excepto los de las columnas indicadas.
+    sintaxis: |
+      ALLEXCEPT(<tabla>, <columna1> [, <columna2> [, ...]])
+    parametros: |
+      - **tabla**: tabla cuyos filtros se quitan.
+      - **columna**: columnas cuyos filtros se conservan.
+    como_funciona: >-
+      Útil para "total del grupo": conserva por ejemplo el filtro de Categoría y quita el de Producto.
+    cuando_no_funciona: |
+      - ALLEXCEPT solo conserva filtros que ya existen: en una tabla que muestra solo Producto (sin la columna Categoría), no "deduce" la categoría y devuelve el total general. Más predecible - `CALCULATE([Ventas Totales], REMOVEFILTERS(Productos), VALUES(Productos[Categoria]))`.
+    ejemplo: |
+      % Dentro de Categoría =
+      DIVIDE(
+          [Ventas Totales],
+          CALCULATE([Ventas Totales], ALLEXCEPT(Productos, Productos[Categoria]))
+      )
+    resultado: >-
+      Participación de cada producto dentro de su propia categoría.
+    relacionadas: [ALL, REMOVEFILTERS, VALUES]
+
+  - nombre: ALLSELECTED
+    sesiones: [3]
+    nivel: Avanzado
+    retorna: Tabla
+    uso: [Medida]
+    que_es: >-
+      Quita los filtros del propio visual, pero respeta los que vienen de fuera (segmentadores, filtros de página).
+    sintaxis: |
+      ALLSELECTED([<tabla> | <columna> [, ...]])
+    parametros: |
+      - **tabla / columna**: dónde restaurar la "selección visible".
+    como_funciona: >-
+      Permite porcentajes que suman 100 % sobre lo que el usuario seleccionó, no sobre el universo completo.
+    cuando_no_funciona: |
+      - Su comportamiento depende del visual; dentro de iteradores complejos puede dar resultados difíciles de explicar.
+      - No se recomienda en columnas calculadas.
+    ejemplo: |
+      % Sobre Selección =
+      DIVIDE([Ventas Totales], CALCULATE([Ventas Totales], ALLSELECTED(Productos)))
+    resultado: >-
+      Si el segmentador deja 3 categorías, sus porcentajes suman 100 %.
+    relacionadas: [ALL, CALCULATE]
+
+  - nombre: REMOVEFILTERS
+    sesiones: [2, 3]
+    nivel: Intermedio
+    retorna: Modificador
+    uso: [Medida]
+    que_es: >-
+      Quita filtros dentro de CALCULATE. Es la forma explícita y legible de ALL como modificador.
+    sintaxis: |
+      REMOVEFILTERS([<tabla> | <columna> [, ...]])
+    parametros: |
+      - **tabla / columna**: de dónde quitar filtros. Sin argumentos quita todos.
+    como_funciona: >-
+      Hace lo mismo que ALL dentro de CALCULATE, pero no se puede usar como tabla.
+    cuando_no_funciona: |
+      - Solo funciona como argumento de CALCULATE/CALCULATETABLE; `COUNTROWS(REMOVEFILTERS(...))` da error.
+    ejemplo: |
+      Ventas Totales Empresa = CALCULATE([Ventas Totales], REMOVEFILTERS())
+    resultado: >-
+      Mismo número en todas las celdas: el total general.
+    relacionadas: [ALL, CALCULATE, KEEPFILTERS]
+
+  - nombre: KEEPFILTERS
+    sesiones: [3]
+    nivel: Avanzado
+    retorna: Modificador
+    uso: [Medida]
+    que_es: >-
+      Hace que un filtro de CALCULATE se sume (intersección) al filtro existente en lugar de reemplazarlo.
+    sintaxis: |
+      CALCULATE(<expresión>, KEEPFILTERS(<filtro>))
+    parametros: |
+      - **filtro**: condición o tabla de filtro.
+    como_funciona: >-
+      Sin KEEPFILTERS, `Productos[Color] = "Rojo"` sobrescribe el filtro de color del visual. Con KEEPFILTERS,
+      solo muestra valor cuando el visual también incluye rojo.
+    cuando_no_funciona: |
+      - Fuera de CALCULATE o de iteradores no tiene efecto.
+    ejemplo: |
+      Ventas Rojo (respeta visual) =
+      CALCULATE([Ventas Totales], KEEPFILTERS(Productos[Color] = "Rojo"))
+    resultado: >-
+      En la fila "Azul" de una tabla por color aparece vacío; en "Rojo" aparece el valor.
+    relacionadas: [CALCULATE, REMOVEFILTERS]
+
+  - nombre: VALUES
+    sesiones: [2, 3, 8]
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Medida, Tabla calculada]
+    que_es: >-
+      Devuelve los valores distintos visibles de una columna (o las filas visibles de una tabla).
+    sintaxis: |
+      VALUES(<columna> | <tabla>)
+    parametros: |
+      - **columna / tabla**: de dónde obtener valores únicos.
+    como_funciona: >-
+      Respeta el contexto de filtro. Incluye una fila en blanco si hay filas "huérfanas" (ventas cuyo producto
+      no existe en la dimensión). Si devuelve una sola fila, puede usarse como escalar.
+    cuando_no_funciona: |
+      - Si hay más de un valor y se usa como escalar, da el error "se proporcionó una tabla de varios valores donde se esperaba un único valor": usar SELECTEDVALUE o HASONEVALUE.
+    ejemplo: |
+      Ticket Promedio por Cliente =
+      AVERAGEX(VALUES(Clientes[IdCliente]), [Ventas Totales])
+    resultado: >-
+      Promedio de ventas por cliente (no por transacción).
+    relacionadas: [DISTINCT, SELECTEDVALUE, HASONEVALUE]
+
+  - nombre: DISTINCT
+    sesiones: [2, 8]
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Medida, Tabla calculada]
+    que_es: >-
+      Devuelve los valores únicos de una columna o tabla, sin agregar la fila en blanco de integridad referencial.
+    sintaxis: |
+      DISTINCT(<columna> | <tabla>)
+    parametros: |
+      - **columna / tabla**: origen. Acepta también expresiones de tabla.
+    como_funciona: >-
+      Similar a VALUES; la diferencia es que no añade la fila vacía que DAX crea cuando hay relaciones rotas.
+    cuando_no_funciona: |
+      - Si se espera ver las ventas "sin producto" agrupadas en blanco, DISTINCT no las mostrará.
+    ejemplo: |
+      Ciudades = DISTINCT(Clientes[Ciudad])
+    resultado: >-
+      Tabla calculada con una fila por ciudad.
+    relacionadas: [VALUES, SUMMARIZE]
+
+  - nombre: SELECTEDVALUE
+    sesiones: [2, 3, 6]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Devuelve el valor de una columna cuando hay exactamente uno seleccionado; si no, un valor alterno.
+    sintaxis: |
+      SELECTEDVALUE(<columna> [, <resultado_alterno>])
+    parametros: |
+      - **columna**: columna a leer.
+      - **resultado_alterno**: qué devolver si hay 0 o varios valores (por defecto BLANK).
+    como_funciona: >-
+      Atajo de `IF(HASONEVALUE(col), VALUES(col), alterno)`. Ideal para leer segmentadores y tablas de parámetros.
+    cuando_no_funciona: |
+      - En los totales casi siempre hay varios valores, así que devuelve el alterno.
+    ejemplo: |
+      Título Dinámico =
+      "Ventas de " & SELECTEDVALUE(Productos[Categoria], "todas las categorías")
+    resultado: >-
+      El título cambia según la categoría elegida en el segmentador.
+    relacionadas: [HASONEVALUE, VALUES, ISFILTERED]
+
+  - nombre: HASONEVALUE
+    sesiones: [3]
+    nivel: Intermedio
+    retorna: Booleano
+    uso: [Medida]
+    que_es: >-
+      VERDADERO si la columna tiene exactamente un valor visible en el contexto.
+    sintaxis: |
+      HASONEVALUE(<columna>)
+    parametros: |
+      - **columna**: columna a evaluar.
+    como_funciona: >-
+      Se usa para detectar filas de detalle vs. filas de total y cambiar el cálculo.
+    cuando_no_funciona: |
+      - No distingue si el valor único viene de un filtro explícito o de que solo exista un valor (para eso ISFILTERED).
+    ejemplo: |
+      Precio Mostrado =
+      IF(HASONEVALUE(Productos[Producto]), MAX(Productos[Precio]), BLANK())
+    resultado: >-
+      Muestra el precio en cada producto y deja vacío el total.
+    relacionadas: [SELECTEDVALUE, ISINSCOPE, ISFILTERED]
+
+  - nombre: HASONEFILTER
+    sesiones: []
+    nivel: Avanzado
+    retorna: Booleano
+    uso: [Medida]
+    que_es: >-
+      VERDADERO si la columna tiene exactamente un valor filtrado directamente.
+    sintaxis: |
+      HASONEFILTER(<columna>)
+    parametros: |
+      - **columna**: columna a evaluar.
+    como_funciona: >-
+      A diferencia de HASONEVALUE, solo mira filtros directos, no filtros que llegan por relaciones.
+    cuando_no_funciona: |
+      - Si el valor único resulta de un filtro cruzado (otra tabla), devuelve FALSO.
+    ejemplo: |
+      Elegiste Un Año = HASONEFILTER(Calendario[Año])
+    resultado: >-
+      VERDADERO solo cuando el usuario seleccionó un año en el segmentador.
+    relacionadas: [HASONEVALUE, ISFILTERED]
+
+  - nombre: ISFILTERED
+    sesiones: [3]
+    nivel: Intermedio
+    retorna: Booleano
+    uso: [Medida]
+    que_es: >-
+      VERDADERO si una columna o tabla tiene un filtro directo.
+    sintaxis: |
+      ISFILTERED(<columna> | <tabla>)
+    parametros: |
+      - **columna / tabla**: objeto a evaluar.
+    como_funciona: >-
+      Detecta si el usuario o el visual filtran explícitamente ese campo.
+    cuando_no_funciona: |
+      - No detecta filtros que llegan por relaciones (para eso ISCROSSFILTERED).
+    ejemplo: |
+      Mensaje = IF(ISFILTERED(Clientes[Ciudad]), "Vista por ciudad", "Vista nacional")
+    resultado: >-
+      Texto que cambia si hay filtro de ciudad.
+    relacionadas: [ISCROSSFILTERED, HASONEFILTER, ISINSCOPE]
+
+  - nombre: ISCROSSFILTERED
+    sesiones: []
+    nivel: Avanzado
+    retorna: Booleano
+    uso: [Medida]
+    que_es: >-
+      VERDADERO si una columna o tabla está filtrada directa o indirectamente (por relación).
+    sintaxis: |
+      ISCROSSFILTERED(<columna> | <tabla>)
+    parametros: |
+      - **columna / tabla**: objeto a evaluar.
+    como_funciona: >-
+      Mira si algún filtro del modelo afecta esa tabla, aunque venga de otra.
+    cuando_no_funciona: |
+      - Con relaciones de dirección simple, un filtro en la tabla de hechos no filtra la dimensión, así que puede dar FALSO.
+    ejemplo: |
+      Productos Filtrados = ISCROSSFILTERED(Productos)
+    resultado: >-
+      VERDADERO si hay filtros sobre Productos o sobre tablas que la filtran.
+    relacionadas: [ISFILTERED]
+
+  - nombre: EARLIER
+    sesiones: [3]
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Columna calculada]
+    que_es: >-
+      Devuelve el valor de una columna en un contexto de fila "exterior" (anterior). Hoy se reemplaza casi siempre con VAR.
+    sintaxis: |
+      EARLIER(<columna> [, <número>])
+    parametros: |
+      - **columna**: columna del contexto de fila externo.
+      - **número**: cuántos niveles hacia afuera (por defecto 1).
+    como_funciona: >-
+      En columnas calculadas con FILTER anidado, permite comparar la fila interna con la fila actual externa.
+    cuando_no_funciona: |
+      - Si no hay un contexto de fila externo, da error.
+      - Es difícil de leer; preferir una variable con el valor de la fila actual.
+    ejemplo: |
+      Ranking Producto (columna) =
+      COUNTROWS(FILTER(Productos, Productos[Precio] > EARLIER(Productos[Precio]))) + 1
+
+      -- Versión moderna con VAR
+      Ranking Producto 2 =
+      VAR PrecioActual = Productos[Precio]
+      RETURN COUNTROWS(FILTER(Productos, Productos[Precio] > PrecioActual)) + 1
+    resultado: >-
+      Posición de cada producto por precio.
+    relacionadas: [VAR / RETURN, RANKX, EARLIEST]
+
+  - nombre: EARLIEST
+    sesiones: []
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Columna calculada]
+    que_es: >-
+      Igual que EARLIER, pero toma el contexto de fila más externo.
+    sintaxis: |
+      EARLIEST(<columna>)
+    parametros: |
+      - **columna**: columna del contexto más externo.
+    como_funciona: >-
+      Útil solo con muchos niveles de iteración anidada.
+    cuando_no_funciona: |
+      - Mismas limitaciones que EARLIER; casi siempre conviene VAR.
+    ejemplo: |
+      Valor Exterior = EARLIEST(Productos[Precio])
+    resultado: >-
+      El precio de la fila de la iteración más externa.
+    relacionadas: [EARLIER, VAR / RETURN]
+
+  - nombre: LOOKUPVALUE
+    sesiones: [3, 8]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Columna calculada, Medida]
+    que_es: >-
+      Busca un valor en otra tabla según una o varias condiciones, como un BUSCARV, sin necesitar relación.
+    sintaxis: |
+      LOOKUPVALUE(<columna_resultado>, <columna_búsqueda1>, <valor1> [, <columna_búsqueda2>, <valor2>, ...] [, <alterno>])
+    parametros: |
+      - **columna_resultado**: lo que se quiere traer.
+      - **columna_búsqueda / valor**: pares de condición.
+      - **alterno**: valor si no se encuentra.
+    como_funciona: >-
+      Devuelve el valor de la única fila que cumple todas las condiciones.
+    cuando_no_funciona: |
+      - Si hay varias filas con valores distintos que cumplen, da error "se proporcionó una tabla de varios valores".
+      - Si existe relación, RELATED es más rápido y claro.
+    ejemplo: |
+      Tasa Cambio = LOOKUPVALUE(TRM[Valor], TRM[Fecha], Ventas[Fecha])
+    resultado: >-
+      Trae la TRM del día de cada venta sin relacionar las tablas.
+    relacionadas: [RELATED, TREATAS]
+
+  - nombre: ALLNOBLANKROW
+    sesiones: []
+    nivel: Avanzado
+    retorna: Tabla
+    uso: [Medida]
+    que_es: >-
+      Como ALL, pero sin la fila en blanco que DAX agrega por relaciones rotas.
+    sintaxis: |
+      ALLNOBLANKROW(<tabla> | <columna> [, ...])
+    parametros: |
+      - **tabla / columna**: origen.
+    como_funciona: >-
+      Devuelve todas las filas reales de la tabla, ignorando filtros.
+    cuando_no_funciona: |
+      - Si hay ventas huérfanas, el total con ALLNOBLANKROW puede no coincidir con el total general.
+    ejemplo: |
+      Productos Totales = COUNTROWS(ALLNOBLANKROW(Productos))
+    resultado: >-
+      Número real de productos del catálogo.
+    relacionadas: [ALL, VALUES]
+
+  - nombre: SELECTEDMEASURE
+    sesiones: [10]
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Grupo de cálculo]
+    que_es: >-
+      En grupos de cálculo, representa "la medida que el usuario puso en el visual".
+    sintaxis: |
+      SELECTEDMEASURE()
+    parametros: |
+      - No tiene parámetros.
+    como_funciona: >-
+      Permite escribir una sola vez lógicas como "Acumulado del año" o "Año anterior" y aplicarlas a
+      cualquier medida. Se crea en la vista de modelo (Grupos de cálculo) o con Tabular Editor.
+    cuando_no_funciona: |
+      - Fuera de un ítem de cálculo no tiene sentido y da error.
+    ejemplo: |
+      -- Ítem de cálculo "YTD"
+      CALCULATE(SELECTEDMEASURE(), DATESYTD(Calendario[Fecha]))
+    resultado: >-
+      Cualquier medida (ventas, costos, margen) se muestra acumulada en el año al elegir el ítem YTD.
+    relacionadas: [CALCULATE, DATESYTD]

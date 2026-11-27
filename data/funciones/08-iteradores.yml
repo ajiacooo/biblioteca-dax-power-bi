@@ -1,0 +1,209 @@
+categoria: Iteradores (funciones X)
+slug: iteradores
+descripcion: >-
+  Recorren una tabla fila por fila, evalúan una expresión en cada fila y luego agregan los resultados.
+  Son la respuesta cuando la agregación simple no alcanza (multiplicar columnas, promediar por grupo, rankings).
+funciones:
+
+  - nombre: SUMX
+    sesiones: [3, 4]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Suma el resultado de una expresión evaluada en cada fila de una tabla.
+    sintaxis: |
+      SUMX(<tabla>, <expresión>)
+    parametros: |
+      - **tabla**: tabla o expresión de tabla a recorrer.
+      - **expresión**: cálculo por fila (puede usar RELATED y medidas).
+    como_funciona: >-
+      Crea un contexto de fila para cada registro, calcula la expresión y suma todo. Si la expresión es una medida,
+      se produce transición de contexto (cada fila se vuelve filtro).
+    cuando_no_funciona: |
+      - Iterar tablas de millones de filas con expresiones complejas o medidas puede ser lento.
+      - Si se pasa una columna en vez de una tabla, error.
+    ejemplo: |
+      Ventas Calculadas = SUMX(Ventas, Ventas[Cantidad] * Ventas[PrecioUnitario])
+
+      Ventas por Mes Positivas =
+      SUMX(VALUES(Calendario[AñoMes]), MAX([Ventas Totales], 0))
+    resultado: >-
+      Ingresos línea a línea; y suma mensual sin meses negativos.
+    relacionadas: [SUM, AVERAGEX, RELATED]
+
+  - nombre: AVERAGEX
+    sesiones: [3, 5, 10]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Promedio de una expresión evaluada por fila.
+    sintaxis: |
+      AVERAGEX(<tabla>, <expresión>)
+    parametros: |
+      - **tabla**: granularidad del promedio (por fila, por cliente, por mes...).
+      - **expresión**: valor por fila.
+    como_funciona: >-
+      La tabla define "promedio de qué": AVERAGEX(VALUES(Calendario[Mes]), [Ventas Totales]) es venta promedio mensual.
+    cuando_no_funciona: |
+      - Los BLANK no cuentan en el denominador: meses sin ventas no bajan el promedio (puede ser o no lo deseado).
+    ejemplo: |
+      Venta Promedio Mensual = AVERAGEX(VALUES(Calendario[AñoMes]), [Ventas Totales])
+    resultado: >-
+      Promedio de las ventas de los meses visibles.
+    relacionadas: [AVERAGE, SUMX, VALUES]
+
+  - nombre: MINX
+    sesiones: [3]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Mínimo de una expresión evaluada por fila.
+    sintaxis: |
+      MINX(<tabla>, <expresión>)
+    parametros: |
+      - **tabla / expresión**: como en SUMX.
+    como_funciona: >-
+      Encuentra el peor mes, el cliente con menor compra, etc.
+    cuando_no_funciona: |
+      - Ignora BLANK: si un mes no tuvo ventas no aparece como mínimo.
+    ejemplo: |
+      Peor Mes = MINX(VALUES(Calendario[AñoMes]), [Ventas Totales])
+    resultado: >-
+      Ventas del mes más bajo del periodo.
+    relacionadas: [MIN, MAXX]
+
+  - nombre: MAXX
+    sesiones: [3]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Máximo de una expresión evaluada por fila.
+    sintaxis: |
+      MAXX(<tabla>, <expresión>)
+    parametros: |
+      - **tabla / expresión**: como en SUMX.
+    como_funciona: >-
+      Encuentra el mejor valor de un grupo.
+    cuando_no_funciona: |
+      - Devuelve el valor, no "quién" lo tuvo; para el nombre combinar con TOPN o CONCATENATEX.
+    ejemplo: |
+      Mejor Mes = MAXX(VALUES(Calendario[AñoMes]), [Ventas Totales])
+    resultado: >-
+      Ventas del mes más alto.
+    relacionadas: [MAX, MINX, TOPN]
+
+  - nombre: COUNTX
+    sesiones: [3]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Cuenta las filas donde la expresión da un valor no vacío.
+    sintaxis: |
+      COUNTX(<tabla>, <expresión>)
+    parametros: |
+      - **expresión**: si da BLANK, la fila no cuenta.
+    como_funciona: >-
+      Útil para contar grupos que cumplen algo devolviendo BLANK en los que no.
+    cuando_no_funciona: |
+      - FALSO y 0 sí cuentan (no son BLANK). Para contar condiciones es más claro COUNTROWS(FILTER(...)).
+    ejemplo: |
+      Meses Con Ventas = COUNTX(VALUES(Calendario[AñoMes]), [Ventas Totales])
+    resultado: >-
+      Meses que tuvieron al menos una venta.
+    relacionadas: [COUNTROWS, COUNTAX, FILTER]
+
+  - nombre: COUNTAX
+    sesiones: []
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Como COUNTX, pero también cuenta resultados lógicos y de texto.
+    sintaxis: |
+      COUNTAX(<tabla>, <expresión>)
+    parametros: |
+      - Igual que COUNTX.
+    como_funciona: >-
+      Cuenta resultados no vacíos de cualquier tipo.
+    cuando_no_funciona: |
+      - Cuenta FALSO, así que no sirve para contar condiciones verdaderas.
+    ejemplo: |
+      Clientes Con Teléfono = COUNTAX(Clientes, Clientes[Telefono])
+    resultado: >-
+      Clientes con teléfono registrado.
+    relacionadas: [COUNTX, COUNTA]
+
+  - nombre: PRODUCTX
+    sesiones: [6]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Multiplica el resultado de una expresión evaluada por fila.
+    sintaxis: |
+      PRODUCTX(<tabla>, <expresión>)
+    parametros: |
+      - **expresión**: factor por fila.
+    como_funciona: >-
+      Rentabilidad compuesta a partir de retornos periódicos.
+    cuando_no_funciona: |
+      - Un solo cero anula todo el producto.
+    ejemplo: |
+      Retorno Compuesto = PRODUCTX(Retornos, 1 + Retornos[RetornoMensual]) - 1
+    resultado: >-
+      Rentabilidad acumulada del periodo.
+    relacionadas: [PRODUCT, GEOMEANX]
+
+  - nombre: RANKX
+    sesiones: [3, 7]
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Devuelve la posición de un elemento dentro de una lista, según una expresión.
+    sintaxis: |
+      RANKX(<tabla>, <expresión> [, <valor> [, <orden> [, <empates>]]])
+    parametros: |
+      - **tabla**: universo contra el que se compara (normalmente ALL(...) o ALLSELECTED(...)).
+      - **expresión**: lo que se ordena.
+      - **orden**: `DESC` (por defecto, mayor = 1) o `ASC`.
+      - **empates**: `SKIP` (1,1,3) o `DENSE` (1,1,2).
+    como_funciona: >-
+      Evalúa la expresión para cada fila del universo, la evalúa para el elemento actual y cuenta cuántos lo superan.
+    cuando_no_funciona: |
+      - Si la tabla no usa ALL, cada fila solo se compara consigo misma y todo da 1.
+      - En el total también da 1 (o un número sin sentido): ocultar con ISINSCOPE o HASONEVALUE.
+      - Decimales muy parecidos pueden generar empates inesperados; redondear.
+    ejemplo: |
+      Ranking Producto =
+      IF(ISINSCOPE(Productos[Producto]),
+          RANKX(ALL(Productos[Producto]), [Ventas Totales], , DESC, DENSE))
+    resultado: >-
+      1 para el producto más vendido, 2 el siguiente...
+    relacionadas: [RANK, TOPN, ALL, ISINSCOPE]
+
+  - nombre: MEDIANX
+    sesiones: [7]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Mediana de una expresión evaluada por fila.
+    sintaxis: |
+      MEDIANX(<tabla>, <expresión>)
+    parametros: |
+      - **tabla / expresión**: como en SUMX.
+    como_funciona: >-
+      Valor central, robusto ante datos atípicos.
+    cuando_no_funciona: |
+      - Ignora BLANK.
+    ejemplo: |
+      Venta Mediana por Cliente = MEDIANX(VALUES(Clientes[IdCliente]), [Ventas Totales])
+    resultado: >-
+      La venta del cliente "del medio".
+    relacionadas: [MEDIAN, AVERAGEX]

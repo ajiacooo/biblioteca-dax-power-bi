@@ -1,0 +1,485 @@
+categoria: Texto
+slug: texto
+descripcion: >-
+  Para limpiar, cortar, unir y dar formato a cadenas. Muy usadas en columnas calculadas,
+  títulos dinámicos y etiquetas.
+funciones:
+
+  - nombre: CONCATENATE
+    sesiones: [2]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Columna calculada, Medida]
+    que_es: >-
+      Une dos textos en uno.
+    sintaxis: |
+      CONCATENATE(<texto1>, <texto2>)
+    parametros: |
+      - **texto1, texto2**: textos o valores convertibles a texto.
+    como_funciona: >-
+      Devuelve texto1 seguido de texto2. Para más de dos piezas es más práctico el operador `&`.
+    cuando_no_funciona: |
+      - Solo acepta dos argumentos; con tres o más da error (anidar o usar `&`).
+    ejemplo: |
+      Nombre Completo = CONCATENATE(Clientes[Nombre], " " & Clientes[Apellido])
+    resultado: >-
+      Devuelve "Ana Pérez".
+    relacionadas: [CONCATENATEX, COMBINEVALUES, FORMAT]
+
+  - nombre: CONCATENATEX
+    sesiones: [2, 3]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Recorre una tabla y une en un solo texto el resultado de una expresión por fila, con un separador.
+    sintaxis: |
+      CONCATENATEX(<tabla>, <expresión> [, <separador> [, <orden_expr>, <ASC|DESC>]])
+    parametros: |
+      - **tabla**: filas a recorrer.
+      - **expresión**: texto por fila.
+      - **separador**: por ejemplo ", ".
+      - **orden_expr / ASC|DESC**: orden del listado.
+    como_funciona: >-
+      Iterador que arma listas, ideal para tooltips o títulos como "Filtrado por - Bogotá, Cali".
+    cuando_no_funciona: |
+      - Con muchas filas el texto se vuelve ilegible; combinar con TOPN.
+    ejemplo: |
+      Ciudades Seleccionadas =
+      CONCATENATEX(VALUES(Clientes[Ciudad]), Clientes[Ciudad], ", ", Clientes[Ciudad], ASC)
+    resultado: >-
+      Devuelve "Bogotá, Cali, Medellín".
+    relacionadas: [CONCATENATE, VALUES, TOPN]
+
+  - nombre: LEFT
+    sesiones: [2]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Columna calculada]
+    que_es: >-
+      Toma los primeros caracteres de un texto.
+    sintaxis: |
+      LEFT(<texto> [, <num_caracteres>])
+    parametros: |
+      - **texto**: cadena origen.
+      - **num_caracteres**: cuántos tomar (por defecto 1).
+    como_funciona: >-
+      Extrae desde el inicio.
+    cuando_no_funciona: |
+      - Si el texto tiene espacios al inicio, los cuenta: limpiar antes con TRIM.
+    ejemplo: |
+      Código Región = LEFT(Clientes[CodigoPostal], 2)
+    resultado: >-
+      Devuelve "11" para 110111.
+    relacionadas: [RIGHT, MID, LEN]
+
+  - nombre: RIGHT
+    sesiones: [2]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Columna calculada]
+    que_es: >-
+      Toma los últimos caracteres de un texto.
+    sintaxis: |
+      RIGHT(<texto> [, <num_caracteres>])
+    parametros: |
+      - **texto**: cadena origen.
+      - **num_caracteres**: cuántos tomar (por defecto 1).
+    como_funciona: >-
+      Extrae desde el final.
+    cuando_no_funciona: |
+      - Espacios al final cuentan como caracteres.
+    ejemplo: |
+      Últimos 4 = RIGHT(Clientes[Documento], 4)
+    resultado: >-
+      Últimos cuatro dígitos del documento.
+    relacionadas: [LEFT, MID]
+
+  - nombre: MID
+    sesiones: [2]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Columna calculada]
+    que_es: >-
+      Extrae un fragmento de texto desde una posición dada.
+    sintaxis: |
+      MID(<texto>, <posición_inicial>, <num_caracteres>)
+    parametros: |
+      - **posición_inicial**: empieza en 1.
+      - **num_caracteres**: largo del fragmento.
+    como_funciona: >-
+      Combinada con SEARCH permite extraer partes variables (por ejemplo, el dominio de un correo).
+    cuando_no_funciona: |
+      - Si la posición es 0 o negativa da error.
+    ejemplo: |
+      Dominio Correo =
+      MID(Clientes[Correo], SEARCH("@", Clientes[Correo]) + 1, 100)
+    resultado: >-
+      Devuelve "unal.edu.co".
+    relacionadas: [SEARCH, FIND, LEFT, RIGHT]
+
+  - nombre: LEN
+    sesiones: [2]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Columna calculada]
+    que_es: >-
+      Cuenta cuántos caracteres tiene un texto.
+    sintaxis: |
+      LEN(<texto>)
+    parametros: |
+      - **texto**: cadena a medir.
+    como_funciona: >-
+      Cuenta letras, números y espacios.
+    cuando_no_funciona: |
+      - Un BLANK devuelve 0, no error.
+    ejemplo: |
+      Documento Válido = LEN(Clientes[Documento]) >= 6
+    resultado: >-
+      VERDADERO/FALSO según la longitud.
+    relacionadas: [TRIM, LEFT]
+
+  - nombre: UPPER
+    sesiones: [2]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Columna calculada]
+    que_es: >-
+      Convierte un texto a mayúsculas.
+    sintaxis: |
+      UPPER(<texto>)
+    parametros: |
+      - **texto**: cadena origen.
+    como_funciona: >-
+      Útil para estandarizar antes de comparar o agrupar.
+    cuando_no_funciona: |
+      - DAX ya compara sin distinguir mayúsculas; UPPER sirve más para mostrar que para comparar.
+    ejemplo: |
+      Ciudad Mayúscula = UPPER(Clientes[Ciudad])
+    resultado: >-
+      Devuelve "BOGOTÁ".
+    relacionadas: [LOWER, EXACT]
+
+  - nombre: LOWER
+    sesiones: [2]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Columna calculada]
+    que_es: >-
+      Convierte un texto a minúsculas.
+    sintaxis: |
+      LOWER(<texto>)
+    parametros: |
+      - **texto**: cadena origen.
+    como_funciona: >-
+      Estandariza correos y códigos.
+    cuando_no_funciona: |
+      - No elimina tildes ni espacios.
+    ejemplo: |
+      Correo Normalizado = LOWER(TRIM(Clientes[Correo]))
+    resultado: >-
+      Devuelve "ana@unal.edu.co".
+    relacionadas: [UPPER, TRIM]
+
+  - nombre: TRIM
+    sesiones: [2]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Columna calculada]
+    que_es: >-
+      Quita espacios al inicio y al final, y deja un solo espacio entre palabras.
+    sintaxis: |
+      TRIM(<texto>)
+    parametros: |
+      - **texto**: cadena a limpiar.
+    como_funciona: >-
+      Evita que "Bogotá" y "Bogotá " aparezcan como dos ciudades distintas.
+    cuando_no_funciona: |
+      - No quita espacios especiales (no separables, código 160) que vienen de la web o de Excel: usar SUBSTITUTE(texto, UNICHAR(160), " ").
+      - Para limpieza masiva es mejor hacerlo en Power Query.
+    ejemplo: |
+      Ciudad Limpia = TRIM(Clientes[Ciudad])
+    resultado: >-
+      Texto sin espacios sobrantes.
+    relacionadas: [SUBSTITUTE, UNICHAR]
+
+  - nombre: SUBSTITUTE
+    sesiones: [2]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Columna calculada]
+    que_es: >-
+      Reemplaza un texto por otro dentro de una cadena.
+    sintaxis: |
+      SUBSTITUTE(<texto>, <texto_viejo>, <texto_nuevo> [, <número_aparición>])
+    parametros: |
+      - **texto_viejo**: lo que se busca (distingue mayúsculas).
+      - **texto_nuevo**: lo que se pone.
+      - **número_aparición**: reemplaza solo esa aparición; si se omite, todas.
+    como_funciona: >-
+      Busca por contenido, no por posición (para posición usar REPLACE).
+    cuando_no_funciona: |
+      - Distingue mayúsculas: "bogota" no reemplaza "Bogota".
+    ejemplo: |
+      NIT Sin Guion = SUBSTITUTE(Clientes[NIT], "-", "")
+    resultado: >-
+      Devuelve "9001234567".
+    relacionadas: [REPLACE, TRIM]
+
+  - nombre: REPLACE
+    sesiones: []
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Columna calculada]
+    que_es: >-
+      Reemplaza caracteres según su posición.
+    sintaxis: |
+      REPLACE(<texto>, <posición_inicial>, <num_caracteres>, <texto_nuevo>)
+    parametros: |
+      - **posición_inicial / num_caracteres**: qué tramo reemplazar.
+    como_funciona: >-
+      Útil para enmascarar datos.
+    cuando_no_funciona: |
+      - Si los textos tienen largo variable, las posiciones fijas fallan.
+    ejemplo: |
+      Documento Oculto = REPLACE(Clientes[Documento], 1, 4, "****")
+    resultado: >-
+      Devuelve "****5678".
+    relacionadas: [SUBSTITUTE, MID]
+
+  - nombre: SEARCH
+    sesiones: [2]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Columna calculada]
+    que_es: >-
+      Devuelve la posición donde empieza un texto dentro de otro, sin distinguir mayúsculas.
+    sintaxis: |
+      SEARCH(<texto_buscado>, <dentro_de> [, <posición_inicial> [, <no_encontrado>]])
+    parametros: |
+      - **texto_buscado**: admite comodines `?` y `*`.
+      - **no_encontrado**: valor si no aparece (muy recomendado, por ejemplo -1 o BLANK()).
+    como_funciona: >-
+      Devuelve un número de posición; combinado con MID, LEFT o RIGHT extrae partes.
+    cuando_no_funciona: |
+      - Si no encuentra el texto y no se da `no_encontrado`, devuelve error.
+    ejemplo: |
+      Es Gmail = SEARCH("gmail", Clientes[Correo], 1, 0) > 0
+    resultado: >-
+      VERDADERO para correos de Gmail.
+    relacionadas: [FIND, CONTAINSSTRING, MID]
+
+  - nombre: FIND
+    sesiones: []
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Columna calculada]
+    que_es: >-
+      Como SEARCH pero distingue mayúsculas y no acepta comodines.
+    sintaxis: |
+      FIND(<texto_buscado>, <dentro_de> [, <posición_inicial> [, <no_encontrado>]])
+    parametros: |
+      - Igual que SEARCH.
+    como_funciona: >-
+      Búsqueda exacta por posición.
+    cuando_no_funciona: |
+      - Error si no encuentra y no se da `no_encontrado`.
+    ejemplo: |
+      Posición Guion = FIND("-", Productos[SKU], 1, BLANK())
+    resultado: >-
+      Posición del primer guion del código.
+    relacionadas: [SEARCH, CONTAINSSTRINGEXACT]
+
+  - nombre: FORMAT
+    sesiones: [2, 4]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Convierte un número o fecha en texto con el formato indicado.
+    sintaxis: |
+      FORMAT(<valor>, <formato> [, <configuración_regional>])
+    parametros: |
+      - **formato**: por ejemplo `"#,##0"`, `"0.0%"`, `"$ #,##0"`, `"dd/mm/yyyy"`, `"mmmm"`, `"yyyy-mm"`, `"ddd"`.
+      - **configuración_regional**: como `"es-CO"` para nombres de meses en español.
+    como_funciona: >-
+      Muy usada en la tabla calendario para nombres de mes y día, y en títulos dinámicos.
+    cuando_no_funciona: |
+      - El resultado es **texto**: ya no se puede sumar y se ordena alfabéticamente ("abril" antes que "enero"). Ordenar por una columna numérica (Mes) con "Ordenar por columna".
+      - Usarlo en medidas numéricas cambia el tipo y rompe gráficos; mejor usar el formato de la medida o cadenas de formato dinámicas.
+    ejemplo: |
+      Nombre Mes = FORMAT(Calendario[Fecha], "mmmm", "es-CO")
+      Etiqueta = "Ventas: " & FORMAT([Ventas Totales], "$ #,##0")
+    resultado: >-
+      Devuelve "enero" y "Ventas - $ 12.345.678".
+    relacionadas: [FIXED, VALUE, CALENDAR]
+
+  - nombre: VALUE
+    sesiones: [2]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Columna calculada]
+    que_es: >-
+      Convierte un texto que representa un número en número.
+    sintaxis: |
+      VALUE(<texto>)
+    parametros: |
+      - **texto**: por ejemplo "123" o "1.5".
+    como_funciona: >-
+      Útil cuando se extraen números con LEFT/MID.
+    cuando_no_funciona: |
+      - Si el texto tiene letras o el separador decimal no coincide con la configuración regional, da error. Envolver en IFERROR o corregir en Power Query.
+    ejemplo: |
+      Año Código = VALUE(LEFT(Ventas[Periodo], 4))
+    resultado: >-
+      2025 como número.
+    relacionadas: [FORMAT, IFERROR]
+
+  - nombre: REPT
+    sesiones: []
+    nivel: Básico
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Repite un texto un número de veces.
+    sintaxis: |
+      REPT(<texto>, <veces>)
+    parametros: |
+      - **veces**: número entero.
+    como_funciona: >-
+      Truco clásico para barras de texto o calificaciones con estrellas dentro de una tabla.
+    cuando_no_funciona: |
+      - Si `veces` es decimal se trunca; si es negativo da error.
+    ejemplo: |
+      Estrellas = REPT("★", ROUND([Calificación Promedio], 0))
+    resultado: >-
+      Devuelve "★★★★".
+    relacionadas: [UNICHAR]
+
+  - nombre: UNICHAR
+    sesiones: []
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Devuelve el carácter Unicode de un código numérico (flechas, íconos, emojis).
+    sintaxis: |
+      UNICHAR(<número>)
+    parametros: |
+      - **número**: código Unicode (por ejemplo 9650 = ▲, 9660 = ▼).
+    como_funciona: >-
+      Sirve para indicadores visuales en tablas sin usar íconos externos.
+    cuando_no_funciona: |
+      - Algunos códigos no se ven igual en todas las fuentes o en el servicio.
+    ejemplo: |
+      Tendencia = IF([Crecimiento %] >= 0, UNICHAR(9650), UNICHAR(9660))
+    resultado: >-
+      ▲ si creció, ▼ si cayó.
+    relacionadas: [REPT, IF]
+
+  - nombre: EXACT
+    sesiones: []
+    nivel: Básico
+    retorna: Booleano
+    uso: [Columna calculada]
+    que_es: >-
+      Compara dos textos distinguiendo mayúsculas.
+    sintaxis: |
+      EXACT(<texto1>, <texto2>)
+    parametros: |
+      - **texto1, texto2**: textos a comparar.
+    como_funciona: >-
+      El operador `=` no distingue mayúsculas; EXACT sí.
+    cuando_no_funciona: |
+      - Espacios sobrantes hacen que dé FALSO.
+    ejemplo: |
+      Código Coincide = EXACT(Ventas[Codigo], RELATED(Productos[Codigo]))
+    resultado: >-
+      VERDADERO solo si son idénticos.
+    relacionadas: [UPPER, LOWER]
+
+  - nombre: FIXED
+    sesiones: []
+    nivel: Básico
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Redondea un número y lo devuelve como texto, con o sin separador de miles.
+    sintaxis: |
+      FIXED(<número> [, <decimales> [, <sin_separadores>]])
+    parametros: |
+      - **decimales**: por defecto 2.
+      - **sin_separadores**: VERDADERO para quitar el separador de miles.
+    como_funciona: >-
+      Alternativa simple a FORMAT para números.
+    cuando_no_funciona: |
+      - Devuelve texto: no se puede volver a operar sin VALUE.
+    ejemplo: |
+      Tasa Texto = FIXED([Tasa Promedio] * 100, 1) & " %"
+    resultado: >-
+      Devuelve "12.5 %".
+    relacionadas: [FORMAT, ROUND]
+
+  - nombre: COMBINEVALUES
+    sesiones: [3]
+    nivel: Avanzado
+    retorna: Escalar
+    uso: [Columna calculada]
+    que_es: >-
+      Une varios textos con un separador; pensada para crear llaves compuestas de relaciones.
+    sintaxis: |
+      COMBINEVALUES(<separador>, <expresión1>, <expresión2> [, ...])
+    parametros: |
+      - **separador**: carácter que no aparezca en los datos (por ejemplo "|").
+    como_funciona: >-
+      En DirectQuery el motor la optimiza al usarla en relaciones con varias columnas.
+    cuando_no_funciona: |
+      - Si el separador aparece en los datos, dos combinaciones distintas pueden generar la misma llave.
+    ejemplo: |
+      Llave Sede Producto = COMBINEVALUES("|", Ventas[IdSede], Ventas[IdProducto])
+    resultado: >-
+      Devuelve "3|105".
+    relacionadas: [CONCATENATE, RELATED]
+
+  - nombre: CONTAINSSTRING
+    sesiones: [2]
+    nivel: Intermedio
+    retorna: Booleano
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      VERDADERO si un texto contiene otro (no distingue mayúsculas).
+    sintaxis: |
+      CONTAINSSTRING(<dentro_de>, <texto_buscado>)
+    parametros: |
+      - **texto_buscado**: admite comodines `?` y `*`.
+    como_funciona: >-
+      Más legible que `SEARCH(...) > 0` para condiciones.
+    cuando_no_funciona: |
+      - Para distinguir mayúsculas usar CONTAINSSTRINGEXACT.
+    ejemplo: |
+      Ventas Productos Pro =
+      CALCULATE([Ventas Totales], CONTAINSSTRING(Productos[Producto], "Pro"))
+    resultado: >-
+      Ventas de los productos cuyo nombre incluye "pro".
+    relacionadas: [CONTAINSSTRINGEXACT, SEARCH]
+
+  - nombre: CONTAINSSTRINGEXACT
+    sesiones: []
+    nivel: Intermedio
+    retorna: Booleano
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Igual que CONTAINSSTRING pero distingue mayúsculas.
+    sintaxis: |
+      CONTAINSSTRINGEXACT(<dentro_de>, <texto_buscado>)
+    parametros: |
+      - Igual que CONTAINSSTRING (sin comodines).
+    como_funciona: >-
+      Búsqueda exacta.
+    cuando_no_funciona: |
+      - "PRO" no coincide con "Pro".
+    ejemplo: |
+      Es Línea PRO = CONTAINSSTRINGEXACT(Productos[SKU], "PRO")
+    resultado: >-
+      VERDADERO solo para SKU con "PRO" en mayúscula.
+    relacionadas: [CONTAINSSTRING, FIND]

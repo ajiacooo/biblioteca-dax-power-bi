@@ -1,0 +1,10 @@
+# Paquetes usados en los scripts de Python de esta carpeta
+# Instalar con:  python -m pip install -r requirements.txt
+pandas
+numpy
+matplotlib
+seaborn
+statsmodels
+scikit-learn
+scipy
+requests

@@ -1,0 +1,220 @@
+categoria: Fundamentos y sintaxis
+slug: fundamentos
+descripcion: >-
+  Las piezas del lenguaje que no son funciones en sí, pero sin las cuales ninguna fórmula funciona:
+  medidas vs. columnas, variables, operadores, comentarios, BLANK y funciones definidas por el usuario.
+funciones:
+
+  - nombre: Medida vs. Columna calculada
+    sesiones: [1]
+    nivel: Básico
+    retorna: Concepto
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Las dos formas principales de escribir DAX en el modelo. Una medida se calcula en el momento
+      en que se usa en un visual (contexto de filtro); una columna calculada se calcula fila por fila
+      al actualizar el modelo y se guarda en la tabla (contexto de fila).
+    sintaxis: |
+      -- Medida (vive en una tabla, pero no ocupa filas)
+      NombreMedida = <expresión que devuelve un escalar>
+
+      -- Columna calculada (se agrega a la tabla)
+      NombreColumna = <expresión evaluada en cada fila>
+    parametros: |
+      - **NombreMedida / NombreColumna**: nombre único dentro del modelo (medida) o de la tabla (columna).
+      - **expresión**: cualquier fórmula DAX válida.
+    como_funciona: >-
+      La medida no tiene valor propio: su resultado depende de los filtros que vengan del visual,
+      los segmentadores y las relaciones. La columna sí tiene un valor fijo por fila, ocupa memoria
+      y puede usarse en ejes, segmentadores y relaciones. Regla práctica: si el resultado debe cambiar
+      con los filtros, es medida; si es un atributo de la fila (categoría, rango, bandera), es columna.
+    cuando_no_funciona: |
+      - Una columna calculada **no responde a segmentadores**: se calcula una sola vez al actualizar.
+      - Una medida que referencia una columna "desnuda" (`Ventas[Monto]` sin agregación) da error: necesita SUM, MAX, SELECTEDVALUE, etc.
+      - Las columnas calculadas no se pueden crear sobre tablas en DirectQuery con todas las funciones.
+      - Abusar de columnas calculadas infla el tamaño del modelo.
+    ejemplo: |
+      -- Columna calculada en Ventas
+      Margen Fila = Ventas[Monto] - Ventas[Costo]
+
+      -- Medida equivalente que sí responde a filtros
+      Margen Total = SUM(Ventas[Monto]) - SUM(Ventas[Costo])
+    resultado: >-
+      La columna guarda el margen de cada venta; la medida suma el margen de las ventas que estén
+      visibles en cada celda del visual.
+    relacionadas: [SUM, SUMX, CALCULATE]
+
+  - nombre: VAR / RETURN
+    sesiones: [2, 10]
+    nivel: Básico
+    retorna: Escalar o Tabla
+    uso: [Medida, Columna calculada, Tabla calculada]
+    que_es: >-
+      Palabras clave para declarar variables dentro de una fórmula. Hacen el código más legible,
+      evitan repetir cálculos y "congelan" un valor en el contexto donde se declaró.
+    sintaxis: |
+      VAR <nombre1> = <expresión1>
+      VAR <nombre2> = <expresión2>
+      RETURN
+          <expresión final que usa las variables>
+    parametros: |
+      - **nombre**: sin espacios ni caracteres especiales; no puede coincidir con una tabla del modelo.
+      - **expresión**: escalar o tabla.
+      - **RETURN**: obligatorio; marca la expresión que se devuelve.
+    como_funciona: >-
+      Cada variable se evalúa una sola vez, en el contexto en que se define, y luego es una constante.
+      Esto es clave: si una variable se declara antes de un CALCULATE, el CALCULATE no la modifica.
+    cuando_no_funciona: |
+      - Si se olvida `RETURN`, la fórmula da error de sintaxis.
+      - Si se espera que CALCULATE cambie el valor de una variable ya calculada: no lo hará (la variable es constante).
+      - Una variable declarada dentro de un iterador solo existe en esa iteración.
+    ejemplo: |
+      Crecimiento % =
+      VAR Actual = [Ventas Totales]
+      VAR Anterior = CALCULATE([Ventas Totales], SAMEPERIODLASTYEAR(Calendario[Fecha]))
+      RETURN
+          DIVIDE(Actual - Anterior, Anterior)
+    resultado: >-
+      Variación porcentual frente al mismo periodo del año anterior, calculando cada parte una sola vez.
+    relacionadas: [CALCULATE, DIVIDE, SAMEPERIODLASTYEAR]
+
+  - nombre: Operadores DAX
+    sesiones: [1, 2]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Símbolos para operar valores: aritméticos, de comparación, de texto y lógicos.
+    sintaxis: |
+      Aritméticos:   +  -  *  /  ^
+      Comparación:   =  ==  <>  >  >=  <  <=
+      Texto:         &   (concatena)
+      Lógicos:       &&  (Y)   ||  (O)   NOT
+      Pertenencia:   IN { valor1, valor2 }
+    parametros: |
+      - `=` compara tratando BLANK como 0 o ""; `==` es comparación estricta (BLANK solo es igual a BLANK).
+      - `IN` compara contra un constructor de tabla `{ }`.
+    como_funciona: >-
+      DAX convierte tipos implícitamente cuando puede (por ejemplo "5" + 1 = 6). El operador `/`
+      devuelve error si el divisor es cero, por eso se prefiere DIVIDE en medidas.
+    cuando_no_funciona: |
+      - `/` entre cero genera infinito o error; usar DIVIDE.
+      - Las funciones AND() y OR() solo aceptan dos argumentos; para tres o más condiciones usar `&&` / `||`, que sí se encadenan.
+      - Comparar texto con número sin conversión puede dar resultados inesperados.
+    ejemplo: |
+      Es Grande = IF(Ventas[Monto] >= 1000000 && Ventas[Cantidad] > 5, "Sí", "No")
+
+      Ventas Bogotá o Medellín =
+      CALCULATE([Ventas Totales], Clientes[Ciudad] IN {"Bogotá", "Medellín"})
+    resultado: >-
+      Una bandera por fila y una medida filtrada a dos ciudades.
+    relacionadas: [AND, OR, NOT, DIVIDE, IN]
+
+  - nombre: Comentarios
+    sesiones: [2]
+    nivel: Básico
+    retorna: Concepto
+    uso: [Medida, Columna calculada, Tabla calculada]
+    que_es: >-
+      Texto dentro de la fórmula que DAX ignora; sirve para documentar el porqué de un cálculo.
+    sintaxis: |
+      -- comentario de una línea
+      // también de una línea
+      /* comentario
+         de varias líneas */
+    parametros: |
+      - No tiene parámetros.
+    como_funciona: >-
+      Todo lo que siga a `--` o `//` hasta el final de la línea, o lo que esté entre `/* */`, no se evalúa.
+    cuando_no_funciona: |
+      - Un `/*` sin cerrar comenta el resto de la fórmula y produce error.
+    ejemplo: |
+      Ticket Promedio =
+      -- Se divide por número de facturas, no de filas
+      DIVIDE([Ventas Totales], DISTINCTCOUNT(Ventas[IdVenta]))
+    resultado: >-
+      La fórmula funciona igual; el comentario queda como documentación.
+    relacionadas: [VAR / RETURN]
+
+  - nombre: BLANK
+    sesiones: [2, 3]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Devuelve un valor vacío (equivalente a NULL en SQL). Es la forma correcta de "no mostrar nada".
+    sintaxis: |
+      BLANK()
+    parametros: |
+      - No tiene parámetros.
+    como_funciona: >-
+      Los visuales ocultan filas cuyas medidas son BLANK, por eso devolver BLANK en vez de 0 limpia
+      tablas y gráficos. En operaciones aritméticas BLANK se trata como 0 (BLANK + 5 = 5), pero
+      BLANK * 5 = BLANK.
+    cuando_no_funciona: |
+      - Si se quiere que aparezca un 0 en la tabla, BLANK hará que la fila desaparezca.
+      - `= BLANK()` y `ISBLANK()` no son lo mismo: `0 = BLANK()` es VERDADERO, `ISBLANK(0)` es FALSO.
+    ejemplo: |
+      Ventas Solo Si Hay Meta =
+      IF(ISBLANK([Meta]), BLANK(), [Ventas Totales])
+    resultado: >-
+      Las filas sin meta quedan vacías y el visual las oculta.
+    relacionadas: [ISBLANK, COALESCE, IF]
+
+  - nombre: Constructor de tabla { }
+    sesiones: [8]
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Medida, Tabla calculada]
+    que_es: >-
+      Forma abreviada de escribir una tabla a mano dentro de una fórmula, con llaves.
+    sintaxis: |
+      { valor1, valor2, ... }                      -- una columna llamada [Value]
+      { (v1, v2), (v3, v4) }                       -- varias columnas [Value1], [Value2]
+    parametros: |
+      - **valor**: escalares constantes o expresiones.
+      - Las tuplas `( )` crean filas de varias columnas.
+    como_funciona: >-
+      Crea una tabla en memoria. La primera columna se llama Value (o Value1, Value2...). Se usa mucho
+      con IN, con TREATAS y para tablas de parámetros pequeñas.
+    cuando_no_funciona: |
+      - No se pueden nombrar las columnas: si se necesita, usar DATATABLE o SELECTCOLUMNS.
+      - Todas las filas deben tener el mismo número de columnas.
+    ejemplo: |
+      Escenarios = { ("Pesimista", 0.9), ("Base", 1), ("Optimista", 1.15) }
+    resultado: >-
+      Tabla de 3 filas con columnas Value1 (nombre) y Value2 (factor).
+    relacionadas: [DATATABLE, IN, TREATAS, SELECTCOLUMNS]
+
+  - nombre: FUNCTION (funciones definidas por el usuario)
+    sesiones: [10]
+    nivel: Avanzado
+    retorna: Escalar o Tabla
+    uso: [Medida, Columna calculada, Tabla calculada]
+    que_es: >-
+      Permite crear funciones DAX propias, con parámetros, para reutilizar lógica en todo el modelo.
+      Están disponibles de forma general en Power BI desde la versión de junio de 2026.
+    sintaxis: |
+      DEFINE
+          /// Descripción opcional
+          FUNCTION NombreFuncion = ( parametro1 : TIPO, parametro2 : TIPO ) => <expresión>
+    parametros: |
+      - **NombreFuncion**: se recomienda PascalCase para distinguirlas de las nativas (que van en MAYÚSCULAS).
+      - **parámetro : TIPO**: tipo opcional (por ejemplo `NUMERIC`, `STRING`, `TABLE`, `ANYREF`).
+      - **expresión**: cuerpo de la función.
+    como_funciona: >-
+      Se crea desde la vista de consultas DAX (DAX query view), la vista TMDL o Tabular Editor, y queda
+      en el Explorador de modelos bajo el nodo Funciones. Luego se llama como cualquier función:
+      `NombreFuncion(arg1, arg2)`.
+    cuando_no_funciona: |
+      - Requiere nivel de compatibilidad del modelo 1702 o superior; en archivos viejos puede pedir actualizar.
+      - No se crean desde la barra de fórmulas de medidas: hay que usar la vista de consultas DAX o TMDL.
+      - El nombre no puede tener espacios.
+    ejemplo: |
+      DEFINE
+          FUNCTION AplicarIVA = ( valor : NUMERIC ) => valor * 1.19
+      EVALUATE
+          { AplicarIVA(100000) }
+    resultado: >-
+      Devuelve 119000; después de "Actualizar modelo", AplicarIVA([Ventas Totales]) sirve en cualquier medida.
+    relacionadas: [VAR / RETURN, EVALUATE, DEFINE]

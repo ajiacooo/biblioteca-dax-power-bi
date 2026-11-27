@@ -1,0 +1,488 @@
+categoria: Manipulación de tablas
+slug: tablas
+descripcion: >-
+  Crean, transforman, combinan y comparan tablas, físicas (tablas calculadas) o virtuales (dentro de una medida).
+funciones:
+
+  - nombre: ADDCOLUMNS
+    sesiones: [4, 8, 10]
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Tabla calculada, Medida]
+    que_es: >-
+      Agrega columnas calculadas a una tabla.
+    sintaxis: |
+      ADDCOLUMNS(<tabla>, "<nombre1>", <expresión1> [, "<nombre2>", <expresión2>, ...])
+    parametros: |
+      - **nombre**: entre comillas.
+      - **expresión**: evaluada en el contexto de fila de cada registro.
+    como_funciona: >-
+      Mantiene todas las columnas originales y suma las nuevas. Si la expresión es una medida, hay transición de contexto.
+    cuando_no_funciona: |
+      - Si el nombre ya existe en la tabla, error.
+      - Usar columnas agregadas con SUMMARIZE (en vez de ADDCOLUMNS) puede dar resultados incorrectos: el patrón recomendado es ADDCOLUMNS(SUMMARIZE(...)).
+    ejemplo: |
+      Resumen Categorías =
+      ADDCOLUMNS(
+          VALUES(Productos[Categoria]),
+          "Ventas", [Ventas Totales],
+          "Margen %", [Margen %])
+    resultado: >-
+      Tabla con una fila por categoría y sus indicadores.
+    relacionadas: [SELECTCOLUMNS, SUMMARIZE, SUMMARIZECOLUMNS]
+
+  - nombre: SELECTCOLUMNS
+    sesiones: [8, 10]
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Tabla calculada, Medida]
+    que_es: >-
+      Crea una tabla solo con las columnas que se indiquen (y con los nombres que se elijan).
+    sintaxis: |
+      SELECTCOLUMNS(<tabla>, "<nombre1>", <expresión1> [, ...])
+    parametros: |
+      - **expresión**: columna existente o cálculo.
+    como_funciona: >-
+      Como un SELECT de SQL: proyecta y renombra.
+    cuando_no_funciona: |
+      - No elimina duplicados: envolver en DISTINCT si se necesita.
+    ejemplo: |
+      Lista Clientes = SELECTCOLUMNS(Clientes, "Nombre", Clientes[Cliente], "Ciudad", Clientes[Ciudad])
+    resultado: >-
+      Tabla de dos columnas renombradas.
+    relacionadas: [ADDCOLUMNS, DISTINCT]
+
+  - nombre: SUMMARIZE
+    sesiones: [8, 10]
+    nivel: Avanzado
+    retorna: Tabla
+    uso: [Tabla calculada, Medida]
+    que_es: >-
+      Agrupa una tabla por una o más columnas (como GROUP BY).
+    sintaxis: |
+      SUMMARIZE(<tabla>, <columna_agrupar1> [, <columna_agrupar2>, ...])
+    parametros: |
+      - **columna_agrupar**: pueden ser de tablas relacionadas.
+    como_funciona: >-
+      Devuelve las combinaciones existentes de las columnas. Para agregar métricas, envolver en ADDCOLUMNS.
+    cuando_no_funciona: |
+      - Agregar columnas calculadas dentro de SUMMARIZE está desaconsejado (resultados inesperados por el contexto).
+    ejemplo: |
+      Ventas Ciudad Categoría =
+      ADDCOLUMNS(
+          SUMMARIZE(Ventas, Clientes[Ciudad], Productos[Categoria]),
+          "Total", [Ventas Totales])
+    resultado: >-
+      Una fila por cada combinación ciudad-categoría con ventas.
+    relacionadas: [SUMMARIZECOLUMNS, GROUPBY, ADDCOLUMNS]
+
+  - nombre: SUMMARIZECOLUMNS
+    sesiones: [8, 10]
+    nivel: Avanzado
+    retorna: Tabla
+    uso: [Tabla calculada, Consulta]
+    que_es: >-
+      Agrupa y agrega en una sola función; es la que Power BI usa internamente para cada visual.
+    sintaxis: |
+      SUMMARIZECOLUMNS(<columna_agrupar1> [, ...] [, <filtro>] [, "<nombre>", <expresión>, ...])
+    parametros: |
+      - **filtro**: tablas de filtro (por ejemplo TREATAS o FILTER).
+    como_funciona: >-
+      Elimina automáticamente filas donde todas las expresiones son BLANK. Muy rápida.
+    cuando_no_funciona: |
+      - Históricamente no funcionaba dentro de medidas con transición de contexto; en versiones recientes sí, pero sigue siendo mejor en tablas calculadas y consultas.
+    ejemplo: |
+      EVALUATE
+      SUMMARIZECOLUMNS(
+          Calendario[Año], Productos[Categoria],
+          "Ventas", [Ventas Totales])
+    resultado: >-
+      Lo mismo que vería una matriz Año × Categoría.
+    relacionadas: [SUMMARIZE, EVALUATE, TREATAS]
+
+  - nombre: GROUPBY
+    sesiones: [8]
+    nivel: Avanzado
+    retorna: Tabla
+    uso: [Tabla calculada, Medida]
+    que_es: >-
+      Agrupa y agrega usando CURRENTGROUP(), sin transición de contexto.
+    sintaxis: |
+      GROUPBY(<tabla>, <columna_agrupar1> [, ...] [, "<nombre>", <iteradorX>(CURRENTGROUP(), <expresión>)])
+    parametros: |
+      - Las agregaciones deben ser iteradores sobre CURRENTGROUP().
+    como_funciona: >-
+      Útil para agrupar tablas virtuales (resultado de otras funciones) donde SUMMARIZE no llega.
+    cuando_no_funciona: |
+      - No acepta medidas ni CALCULATE en las agregaciones.
+    ejemplo: |
+      Máximo por Ciudad =
+      GROUPBY(Ventas, Clientes[Ciudad], "Venta Máx", MAXX(CURRENTGROUP(), Ventas[Monto]))
+    resultado: >-
+      La venta más grande de cada ciudad.
+    relacionadas: [SUMMARIZE, CURRENTGROUP]
+
+  - nombre: CURRENTGROUP
+    sesiones: [8]
+    nivel: Avanzado
+    retorna: Tabla
+    uso: [Tabla calculada]
+    que_es: >-
+      Dentro de GROUPBY, representa las filas del grupo actual.
+    sintaxis: |
+      CURRENTGROUP()
+    parametros: |
+      - No tiene parámetros.
+    como_funciona: >-
+      Se usa como tabla del iterador de agregación.
+    cuando_no_funciona: |
+      - Fuera de GROUPBY da error.
+    ejemplo: |
+      GROUPBY(Ventas, Productos[Categoria], "Unidades", SUMX(CURRENTGROUP(), Ventas[Cantidad]))
+    resultado: >-
+      Unidades por categoría.
+    relacionadas: [GROUPBY]
+
+  - nombre: CROSSJOIN
+    sesiones: [8]
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Tabla calculada, Medida]
+    que_es: >-
+      Producto cartesiano - todas las combinaciones entre las filas de dos o más tablas.
+    sintaxis: |
+      CROSSJOIN(<tabla1>, <tabla2> [, ...])
+    parametros: |
+      - Los nombres de columnas no deben repetirse.
+    como_funciona: >-
+      Si una tabla tiene 10 filas y la otra 12, el resultado tiene 120.
+    cuando_no_funciona: |
+      - Con tablas grandes explota en tamaño.
+      - Columnas con el mismo nombre → error (renombrar con SELECTCOLUMNS).
+    ejemplo: |
+      Plantilla Metas = CROSSJOIN(VALUES(Vendedores[Vendedor]), VALUES(Calendario[AñoMes]))
+    resultado: >-
+      Una fila por vendedor y mes para cargar metas.
+    relacionadas: [GENERATE, NATURALINNERJOIN]
+
+  - nombre: UNION
+    sesiones: [8]
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Tabla calculada]
+    que_es: >-
+      Apila tablas con la misma cantidad de columnas (como UNION ALL de SQL).
+    sintaxis: |
+      UNION(<tabla1>, <tabla2> [, ...])
+    parametros: |
+      - Mismo número de columnas; se combinan por posición.
+    como_funciona: >-
+      Conserva duplicados. Los nombres de columna los toma de la primera tabla.
+    cuando_no_funciona: |
+      - Si las columnas están en distinto orden, mezcla datos sin avisar.
+      - Para combinar archivos grandes es mejor "Anexar consultas" en Power Query.
+    ejemplo: |
+      Ventas Total = UNION(Ventas2024, Ventas2025)
+    resultado: >-
+      Una sola tabla con ambos años.
+    relacionadas: [INTERSECT, EXCEPT, DISTINCT]
+
+  - nombre: INTERSECT
+    sesiones: [8]
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Tabla calculada, Medida]
+    que_es: >-
+      Filas que aparecen en ambas tablas (identificación de valores comunes).
+    sintaxis: |
+      INTERSECT(<tabla_izq>, <tabla_der>)
+    parametros: |
+      - Mismo número de columnas.
+    como_funciona: >-
+      Compara filas completas. El orden de los argumentos importa si hay duplicados.
+    cuando_no_funciona: |
+      - Columnas en distinto orden o con distinto tipo → no encuentra coincidencias.
+    ejemplo: |
+      Clientes Retenidos =
+      VAR Este = CALCULATETABLE(VALUES(Ventas[IdCliente]), Calendario[Año] = 2025)
+      VAR Anterior = CALCULATETABLE(VALUES(Ventas[IdCliente]), Calendario[Año] = 2024)
+      RETURN COUNTROWS(INTERSECT(Este, Anterior))
+    resultado: >-
+      Clientes que compraron en ambos años.
+    relacionadas: [EXCEPT, UNION]
+
+  - nombre: EXCEPT
+    sesiones: [8]
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Tabla calculada, Medida]
+    que_es: >-
+      Filas de la primera tabla que no están en la segunda.
+    sintaxis: |
+      EXCEPT(<tabla_izq>, <tabla_der>)
+    parametros: |
+      - Mismo número de columnas.
+    como_funciona: >-
+      Diferencia de conjuntos; el orden importa.
+    cuando_no_funciona: |
+      - Invertir los argumentos da un resultado totalmente distinto (nuevos vs. perdidos).
+    ejemplo: |
+      Clientes Nuevos =
+      VAR Este = CALCULATETABLE(VALUES(Ventas[IdCliente]), Calendario[Año] = 2025)
+      VAR Anterior = CALCULATETABLE(VALUES(Ventas[IdCliente]), Calendario[Año] = 2024)
+      RETURN COUNTROWS(EXCEPT(Este, Anterior))
+    resultado: >-
+      Clientes que compraron en 2025 pero no en 2024.
+    relacionadas: [INTERSECT, UNION]
+
+  - nombre: NATURALINNERJOIN
+    sesiones: [8]
+    nivel: Avanzado
+    retorna: Tabla
+    uso: [Tabla calculada]
+    que_es: >-
+      Une dos tablas por las columnas con el mismo nombre, conservando solo coincidencias (INNER JOIN).
+    sintaxis: |
+      NATURALINNERJOIN(<tabla_izq>, <tabla_der>)
+    parametros: |
+      - Las columnas de unión deben tener el mismo nombre y tipo, y provenir del mismo linaje o no tener linaje.
+    como_funciona: >-
+      Detecta automáticamente las columnas en común.
+    cuando_no_funciona: |
+      - Con dos tablas físicas del modelo sin relación, suele fallar por el linaje: usar SELECTCOLUMNS para "romper" el linaje (por ejemplo `"Id", [Id] + 0`).
+    ejemplo: |
+      Detalle =
+      NATURALINNERJOIN(
+          SELECTCOLUMNS(Ventas, "IdProducto", Ventas[IdProducto] + 0, "Monto", Ventas[Monto]),
+          SELECTCOLUMNS(Productos, "IdProducto", Productos[IdProducto] + 0, "Categoria", Productos[Categoria]))
+    resultado: >-
+      Tabla de ventas con la categoría, solo para productos existentes.
+    relacionadas: [NATURALLEFTOUTERJOIN, SELECTCOLUMNS]
+
+  - nombre: NATURALLEFTOUTERJOIN
+    sesiones: [8]
+    nivel: Avanzado
+    retorna: Tabla
+    uso: [Tabla calculada]
+    que_es: >-
+      Une dos tablas conservando todas las filas de la izquierda (LEFT JOIN).
+    sintaxis: |
+      NATURALLEFTOUTERJOIN(<tabla_izq>, <tabla_der>)
+    parametros: |
+      - Igual que NATURALINNERJOIN.
+    como_funciona: >-
+      Las filas sin pareja quedan con BLANK en las columnas de la derecha.
+    cuando_no_funciona: |
+      - Mismo problema de linaje que NATURALINNERJOIN.
+    ejemplo: |
+      Ventas Con Categoría =
+      NATURALLEFTOUTERJOIN(
+          SELECTCOLUMNS(Ventas, "IdProducto", Ventas[IdProducto] + 0, "Monto", Ventas[Monto]),
+          SELECTCOLUMNS(Productos, "IdProducto", Productos[IdProducto] + 0, "Categoria", Productos[Categoria]))
+    resultado: >-
+      Todas las ventas, con categoría vacía si el producto no existe.
+    relacionadas: [NATURALINNERJOIN]
+
+  - nombre: GENERATE
+    sesiones: [8]
+    nivel: Avanzado
+    retorna: Tabla
+    uso: [Tabla calculada, Medida]
+    que_es: >-
+      Para cada fila de la tabla 1, evalúa la tabla 2 y combina los resultados (como CROSS APPLY).
+    sintaxis: |
+      GENERATE(<tabla1>, <tabla2_expr>)
+    parametros: |
+      - **tabla2_expr**: se evalúa en el contexto de cada fila de tabla1.
+    como_funciona: >-
+      Útil para "top N por grupo" o expandir rangos de fechas.
+    cuando_no_funciona: |
+      - Las filas de tabla1 cuya tabla2 queda vacía desaparecen (para conservarlas usar GENERATEALL).
+    ejemplo: |
+      Top 3 por Categoría =
+      GENERATE(
+          VALUES(Productos[Categoria]),
+          TOPN(3, CALCULATETABLE(VALUES(Productos[Producto])), [Ventas Totales]))
+    resultado: >-
+      Los 3 productos más vendidos de cada categoría.
+    relacionadas: [GENERATEALL, TOPN, CROSSJOIN]
+
+  - nombre: GENERATEALL
+    sesiones: []
+    nivel: Avanzado
+    retorna: Tabla
+    uso: [Tabla calculada]
+    que_es: >-
+      Igual que GENERATE, pero conserva las filas de tabla1 aunque tabla2 quede vacía.
+    sintaxis: |
+      GENERATEALL(<tabla1>, <tabla2_expr>)
+    parametros: |
+      - Igual que GENERATE.
+    como_funciona: >-
+      Equivale a OUTER APPLY.
+    cuando_no_funciona: |
+      - Puede generar muchas filas con vacíos.
+    ejemplo: |
+      Todas Categorías Top = GENERATEALL(VALUES(Productos[Categoria]), TOPN(1, CALCULATETABLE(VALUES(Productos[Producto])), [Ventas Totales]))
+    resultado: >-
+      Cada categoría con su producto top (o vacío).
+    relacionadas: [GENERATE]
+
+  - nombre: GENERATESERIES
+    sesiones: [6, 8]
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Tabla calculada, Medida]
+    que_es: >-
+      Crea una tabla de una columna [Value] con una serie numérica.
+    sintaxis: |
+      GENERATESERIES(<inicio>, <fin> [, <incremento>])
+    parametros: |
+      - **incremento**: por defecto 1; puede ser decimal.
+    como_funciona: >-
+      Base de parámetros "¿Y si...?", tablas de amortización y secuencias.
+    cuando_no_funciona: |
+      - Incremento ≤ 0 → error. Si inicio > fin devuelve tabla vacía.
+    ejemplo: |
+      Tabla Amortización =
+      ADDCOLUMNS(
+          GENERATESERIES(1, 24),
+          "Cuota",   -PMT(0.015, 24, 10000000),
+          "Interés", -IPMT(0.015, [Value], 24, 10000000),
+          "Capital", -PPMT(0.015, [Value], 24, 10000000))
+    resultado: >-
+      Tabla de amortización de 24 cuotas.
+    relacionadas: [ADDCOLUMNS, PMT, CALENDAR]
+
+  - nombre: DATATABLE
+    sesiones: [8]
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Tabla calculada]
+    que_es: >-
+      Crea una tabla escrita a mano, con nombres y tipos de columna.
+    sintaxis: |
+      DATATABLE("<col1>", <TIPO1>, "<col2>", <TIPO2>, { {v1, v2}, {v3, v4} })
+    parametros: |
+      - **TIPO**: `INTEGER`, `DOUBLE`, `STRING`, `BOOLEAN`, `CURRENCY`, `DATETIME`.
+      - Los valores deben ser constantes.
+    como_funciona: >-
+      Para tablas de parámetros, metas o rangos pequeños.
+    cuando_no_funciona: |
+      - No acepta expresiones (como TODAY()), solo constantes.
+    ejemplo: |
+      Rangos Edad =
+      DATATABLE("Rango", STRING, "Min", INTEGER, "Max", INTEGER,
+          { {"18-25", 18, 25}, {"26-40", 26, 40}, {"41+", 41, 120} })
+    resultado: >-
+      Tabla de segmentación por edad.
+    relacionadas: ["Constructor de tabla { }", ROW]
+
+  - nombre: ROW
+    sesiones: [8, 10]
+    nivel: Básico
+    retorna: Tabla
+    uso: [Tabla calculada, Consulta]
+    que_es: >-
+      Crea una tabla de una sola fila con las columnas indicadas.
+    sintaxis: |
+      ROW("<nombre1>", <expresión1> [, "<nombre2>", <expresión2>, ...])
+    parametros: |
+      - **expresión**: escalares (pueden ser medidas).
+    como_funciona: >-
+      Muy usada en DAX Studio para probar medidas.
+    cuando_no_funciona: |
+      - Las expresiones deben devolver un solo valor.
+    ejemplo: |
+      EVALUATE ROW("Ventas", [Ventas Totales], "Clientes", [Clientes Activos])
+    resultado: >-
+      Una fila con los dos indicadores.
+    relacionadas: [EVALUATE, DATATABLE]
+
+  - nombre: TOPN
+    sesiones: [3, 8, 10]
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Medida, Tabla calculada]
+    que_es: >-
+      Devuelve las primeras N filas de una tabla según una expresión.
+    sintaxis: |
+      TOPN(<n>, <tabla>, <orden_expr1> [, <ASC|DESC> [, ...]])
+    parametros: |
+      - **orden**: DESC (por defecto) para los mayores.
+    como_funciona: >-
+      Si hay empates en el puesto N, devuelve todas las filas empatadas (puede dar más de N).
+    cuando_no_funciona: |
+      - Devuelve una tabla, no ordena el visual: el orden visible lo define el visual.
+    ejemplo: |
+      Ventas Top 5 Productos =
+      CALCULATE([Ventas Totales], TOPN(5, ALL(Productos[Producto]), [Ventas Totales]))
+    resultado: >-
+      Ventas sumadas de los 5 productos más vendidos.
+    relacionadas: [RANKX, GENERATE, CONCATENATEX]
+
+  - nombre: ADDMISSINGITEMS
+    sesiones: []
+    nivel: Avanzado
+    retorna: Tabla
+    uso: [Consulta]
+    que_es: >-
+      Agrega a un resultado agrupado las combinaciones sin datos (para mostrar ceros o vacíos).
+    sintaxis: |
+      ADDMISSINGITEMS(<columna1> [, ...], <tabla_resumen>, <columna_agrupar1> [, ...])
+    parametros: |
+      - **tabla_resumen**: resultado de SUMMARIZECOLUMNS u otra agrupación.
+    como_funciona: >-
+      La usa Power BI cuando se activa "Mostrar elementos sin datos".
+    cuando_no_funciona: |
+      - Rara vez se necesita escribirla a mano.
+    ejemplo: |
+      EVALUATE
+      ADDMISSINGITEMS(Productos[Categoria],
+          SUMMARIZECOLUMNS(Productos[Categoria], "V", [Ventas Totales]),
+          Productos[Categoria])
+    resultado: >-
+      Todas las categorías, incluso sin ventas.
+    relacionadas: [SUMMARIZECOLUMNS]
+
+  - nombre: FILTERS
+    sesiones: []
+    nivel: Avanzado
+    retorna: Tabla
+    uso: [Medida]
+    que_es: >-
+      Devuelve los valores filtrados directamente en una columna.
+    sintaxis: |
+      FILTERS(<columna>)
+    parametros: |
+      - **columna**: columna a inspeccionar.
+    como_funciona: >-
+      Similar a VALUES, pero solo refleja filtros directos (no cruzados).
+    cuando_no_funciona: |
+      - Si no hay filtro directo devuelve todos los valores.
+    ejemplo: |
+      Filtros Ciudad = CONCATENATEX(FILTERS(Clientes[Ciudad]), Clientes[Ciudad], ", ")
+    resultado: >-
+      Lista de ciudades seleccionadas en el segmentador.
+    relacionadas: [VALUES, ISFILTERED]
+
+  - nombre: SUBSTITUTEWITHINDEX
+    sesiones: []
+    nivel: Avanzado
+    retorna: Tabla
+    uso: [Tabla calculada]
+    que_es: >-
+      Reemplaza columnas comunes entre dos tablas por un índice numérico.
+    sintaxis: |
+      SUBSTITUTEWITHINDEX(<tabla>, "<nombre_índice>", <tabla_índices>, <orden_expr> [, <ASC|DESC>])
+    parametros: |
+      - **tabla_índices**: tabla con los valores a indexar.
+    como_funciona: >-
+      Útil para preparar matrices o datos para gráficos personalizados.
+    cuando_no_funciona: |
+      - Las columnas comunes deben tener el mismo nombre.
+    ejemplo: |
+      SUBSTITUTEWITHINDEX(Ventas, "IdxCat", VALUES(Productos[Categoria]), Productos[Categoria], ASC)
+    resultado: >-
+      Ventas con un índice numérico de categoría.
+    relacionadas: [GENERATESERIES]

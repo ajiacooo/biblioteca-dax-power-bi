@@ -1,0 +1,503 @@
+categoria: Fecha y hora
+slug: fecha-hora
+descripcion: >-
+  Crean, descomponen y comparan fechas. Son la materia prima de la tabla calendario.
+funciones:
+
+  - nombre: CALENDAR
+    sesiones: [4, 8]
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Tabla calculada]
+    que_es: >-
+      Crea una tabla con una columna [Date] que tiene todas las fechas entre dos fechas.
+    sintaxis: |
+      CALENDAR(<fecha_inicio>, <fecha_fin>)
+    parametros: |
+      - **fecha_inicio, fecha_fin**: fechas o expresiones que devuelvan fecha.
+    como_funciona: >-
+      Genera días continuos sin huecos, requisito para que funcione la inteligencia de tiempo.
+      Se completa con ADDCOLUMNS para año, mes, trimestre, etc., y se marca como tabla de fechas.
+    cuando_no_funciona: |
+      - Si inicio > fin, error.
+      - Si no se marca como tabla de fechas (Herramientas de tabla > Marcar como tabla de fechas), algunas funciones de tiempo dan resultados raros con relaciones sobre columnas que no son de tipo Fecha.
+      - Debe cubrir años completos (1 de enero a 31 de diciembre) para que YTD y SAMEPERIODLASTYEAR funcionen bien.
+    ejemplo: |
+      Calendario =
+      ADDCOLUMNS(
+          CALENDAR(DATE(YEAR(MIN(Ventas[Fecha])), 1, 1), DATE(YEAR(MAX(Ventas[Fecha])), 12, 31)),
+          "Año", YEAR([Date]),
+          "Mes", MONTH([Date]),
+          "Nombre Mes", FORMAT([Date], "mmmm", "es-CO"),
+          "Trimestre", "T" & QUARTER([Date]),
+          "AñoMes", FORMAT([Date], "yyyy-mm"),
+          "Día Semana", WEEKDAY([Date], 2)
+      )
+    resultado: >-
+      Tabla calendario completa lista para relacionar con Ventas[Fecha].
+    relacionadas: [CALENDARAUTO, ADDCOLUMNS, FORMAT, DATE]
+
+  - nombre: CALENDARAUTO
+    sesiones: [4, 8]
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Tabla calculada]
+    que_es: >-
+      Crea un calendario automáticamente según las fechas que existan en el modelo.
+    sintaxis: |
+      CALENDARAUTO([<mes_fin_año_fiscal>])
+    parametros: |
+      - **mes_fin_año_fiscal**: 1-12; por defecto 12 (año calendario).
+    como_funciona: >-
+      Revisa todas las columnas de fecha del modelo y crea años completos desde la mínima hasta la máxima.
+    cuando_no_funciona: |
+      - Toma TODAS las fechas del modelo, incluidas fechas de nacimiento o fechas basura (1900-01-01), y puede crear un calendario de 100 años. En ese caso usar CALENDAR con límites explícitos.
+    ejemplo: |
+      Calendario = CALENDARAUTO()
+    resultado: >-
+      Tabla con columna [Date] de años completos.
+    relacionadas: [CALENDAR]
+
+  - nombre: DATE
+    sesiones: [4]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Construye una fecha a partir de año, mes y día.
+    sintaxis: |
+      DATE(<año>, <mes>, <día>)
+    parametros: |
+      - **año, mes, día**: números enteros. Meses o días fuera de rango se ajustan (mes 13 = enero del año siguiente).
+    como_funciona: >-
+      Útil para límites de calendario y filtros de fechas fijas.
+    cuando_no_funciona: |
+      - Años anteriores a 1900 no son válidos.
+    ejemplo: |
+      Ventas Desde Pandemia = CALCULATE([Ventas Totales], Calendario[Fecha] >= DATE(2020, 3, 1))
+    resultado: >-
+      Ventas desde marzo de 2020.
+    relacionadas: [DATEVALUE, TIME, EOMONTH]
+
+  - nombre: YEAR
+    sesiones: [4]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Columna calculada, Medida]
+    que_es: >-
+      Devuelve el año de una fecha.
+    sintaxis: |
+      YEAR(<fecha>)
+    parametros: |
+      - **fecha**: fecha o texto con formato de fecha.
+    como_funciona: >-
+      2025-07-15 → 2025.
+    cuando_no_funciona: |
+      - Fechas en texto con formato ambiguo (01/02/2025) pueden interpretarse según la configuración regional.
+    ejemplo: |
+      Año = YEAR(Calendario[Fecha])
+    resultado: >-
+      2025.
+    relacionadas: [MONTH, DAY, QUARTER]
+
+  - nombre: MONTH
+    sesiones: [4]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Columna calculada]
+    que_es: >-
+      Devuelve el mes (1-12) de una fecha.
+    sintaxis: |
+      MONTH(<fecha>)
+    parametros: |
+      - **fecha**: fecha.
+    como_funciona: >-
+      Se usa como columna para ordenar "Nombre Mes".
+    cuando_no_funciona: |
+      - Devuelve número; para el nombre usar FORMAT.
+    ejemplo: |
+      Mes = MONTH(Calendario[Fecha])
+    resultado: >-
+      7 para julio.
+    relacionadas: [YEAR, FORMAT]
+
+  - nombre: DAY
+    sesiones: [4]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Columna calculada]
+    que_es: >-
+      Devuelve el día del mes (1-31).
+    sintaxis: |
+      DAY(<fecha>)
+    parametros: |
+      - **fecha**: fecha.
+    como_funciona: >-
+      Útil para comparar periodos "a la misma altura del mes".
+    cuando_no_funciona: |
+      - Sin casos comunes de error.
+    ejemplo: |
+      Día = DAY(Calendario[Fecha])
+    resultado: >-
+      15.
+    relacionadas: [MONTH, WEEKDAY]
+
+  - nombre: QUARTER
+    sesiones: [4]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Columna calculada]
+    que_es: >-
+      Devuelve el trimestre (1-4) de una fecha.
+    sintaxis: |
+      QUARTER(<fecha>)
+    parametros: |
+      - **fecha**: fecha.
+    como_funciona: >-
+      Enero-marzo = 1, etc.
+    cuando_no_funciona: |
+      - No contempla años fiscales; ajustar a mano si el año fiscal no empieza en enero.
+    ejemplo: |
+      Trimestre = "T" & QUARTER(Calendario[Fecha])
+    resultado: >-
+      Devuelve "T3".
+    relacionadas: [YEAR, MONTH]
+
+  - nombre: WEEKDAY
+    sesiones: [4]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Columna calculada]
+    que_es: >-
+      Devuelve el día de la semana como número.
+    sintaxis: |
+      WEEKDAY(<fecha> [, <tipo_retorno>])
+    parametros: |
+      - **tipo_retorno**: 1 = domingo es 1 (por defecto); 2 = lunes es 1 (recomendado en Colombia); 3 = lunes es 0.
+    como_funciona: >-
+      Para identificar fines de semana y ordenar días.
+    cuando_no_funciona: |
+      - Si no se indica tipo 2, el domingo queda como día 1 y los análisis "lunes a domingo" salen desordenados.
+    ejemplo: |
+      Es Fin de Semana = WEEKDAY(Calendario[Fecha], 2) >= 6
+    resultado: >-
+      VERDADERO sábado y domingo.
+    relacionadas: [WEEKNUM, FORMAT, NETWORKDAYS]
+
+  - nombre: WEEKNUM
+    sesiones: [4]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Columna calculada]
+    que_es: >-
+      Número de la semana del año.
+    sintaxis: |
+      WEEKNUM(<fecha> [, <tipo_retorno>])
+    parametros: |
+      - **tipo_retorno**: 1 = semana empieza domingo; 2 = lunes; 21 = sistema ISO 8601.
+    como_funciona: >-
+      Agrupa por semanas.
+    cuando_no_funciona: |
+      - Las semanas que cruzan año pueden quedar partidas; para ISO usar 21 y un "Año ISO" aparte.
+    ejemplo: |
+      Semana = WEEKNUM(Calendario[Fecha], 21)
+    resultado: >-
+      1 a 53.
+    relacionadas: [WEEKDAY]
+
+  - nombre: TODAY
+    sesiones: [4]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Fecha de hoy (sin hora).
+    sintaxis: |
+      TODAY()
+    parametros: |
+      - No tiene parámetros.
+    como_funciona: >-
+      Para antigüedades, días de mora, edades.
+    cuando_no_funciona: |
+      - En columnas calculadas se "congela" en la última actualización.
+      - En el servicio usa la hora UTC: entre 7 p. m. y medianoche en Colombia ya puede ser "mañana".
+    ejemplo: |
+      Días Desde Última Compra = DATEDIFF(MAX(Ventas[Fecha]), TODAY(), DAY)
+    resultado: >-
+      Recencia del cliente en días.
+    relacionadas: [NOW, DATEDIFF, UTCTODAY]
+
+  - nombre: NOW
+    sesiones: [4]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Fecha y hora actuales.
+    sintaxis: |
+      NOW()
+    parametros: |
+      - No tiene parámetros.
+    como_funciona: >-
+      Útil para "Última actualización" en el informe.
+    cuando_no_funciona: |
+      - Mismo tema de UTC en el servicio; usar UTCNOW() y restar 5 horas para Colombia.
+    ejemplo: |
+      Actualizado = "Actualizado: " & FORMAT(UTCNOW() - TIME(5, 0, 0), "dd/mm/yyyy hh:nn")
+    resultado: >-
+      Fecha y hora local de Colombia.
+    relacionadas: [TODAY, UTCNOW, TIME]
+
+  - nombre: UTCNOW
+    sesiones: []
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Fecha y hora actuales en UTC.
+    sintaxis: |
+      UTCNOW()
+    parametros: |
+      - No tiene parámetros.
+    como_funciona: >-
+      Igual en Desktop y en el servicio, por eso es más predecible que NOW.
+    cuando_no_funciona: |
+      - Hay que ajustar la zona horaria manualmente (Colombia = UTC-5, sin horario de verano).
+    ejemplo: |
+      Hora Colombia = UTCNOW() - 5 / 24
+    resultado: >-
+      Hora local.
+    relacionadas: [NOW, UTCTODAY]
+
+  - nombre: UTCTODAY
+    sesiones: []
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida]
+    que_es: >-
+      Fecha actual en UTC.
+    sintaxis: |
+      UTCTODAY()
+    parametros: |
+      - No tiene parámetros.
+    como_funciona: >-
+      Variante de TODAY en UTC.
+    cuando_no_funciona: |
+      - Puede adelantarse un día respecto a Colombia después de las 7 p. m.
+    ejemplo: |
+      Hoy UTC = UTCTODAY()
+    resultado: >-
+      Fecha UTC.
+    relacionadas: [TODAY, UTCNOW]
+
+  - nombre: TIME
+    sesiones: []
+    nivel: Básico
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Construye una hora a partir de horas, minutos y segundos.
+    sintaxis: |
+      TIME(<hora>, <minuto>, <segundo>)
+    parametros: |
+      - **hora**: 0-23; valores mayores se ajustan.
+    como_funciona: >-
+      Una hora es una fracción de día (12:00 = 0.5).
+    cuando_no_funciona: |
+      - Sin casos comunes.
+    ejemplo: |
+      Turno = IF(Ventas[Hora] < TIME(12, 0, 0), "Mañana", "Tarde")
+    resultado: >-
+      Turno de cada venta.
+    relacionadas: [HOUR, MINUTE, DATE]
+
+  - nombre: HOUR
+    sesiones: []
+    nivel: Básico
+    retorna: Escalar
+    uso: [Columna calculada]
+    que_es: >-
+      Devuelve la hora (0-23) de un valor de fecha/hora.
+    sintaxis: |
+      HOUR(<fecha_hora>)
+    parametros: |
+      - **fecha_hora**: valor de fecha/hora.
+    como_funciona: >-
+      Análisis por franja horaria.
+    cuando_no_funciona: |
+      - Si la columna es solo fecha, siempre devuelve 0.
+    ejemplo: |
+      Hora Venta = HOUR(Ventas[FechaHora])
+    resultado: >-
+      14.
+    relacionadas: [MINUTE, SECOND, TIME]
+
+  - nombre: MINUTE
+    sesiones: []
+    nivel: Básico
+    retorna: Escalar
+    uso: [Columna calculada]
+    que_es: >-
+      Devuelve los minutos (0-59) de una fecha/hora.
+    sintaxis: |
+      MINUTE(<fecha_hora>)
+    parametros: |
+      - **fecha_hora**: valor de fecha/hora.
+    como_funciona: >-
+      Igual a HOUR, para minutos.
+    cuando_no_funciona: |
+      - Solo fecha → 0.
+    ejemplo: |
+      Minuto = MINUTE(Ventas[FechaHora])
+    resultado: >-
+      35.
+    relacionadas: [HOUR, SECOND]
+
+  - nombre: SECOND
+    sesiones: []
+    nivel: Básico
+    retorna: Escalar
+    uso: [Columna calculada]
+    que_es: >-
+      Devuelve los segundos (0-59) de una fecha/hora.
+    sintaxis: |
+      SECOND(<fecha_hora>)
+    parametros: |
+      - **fecha_hora**: valor de fecha/hora.
+    como_funciona: >-
+      Para registros de eventos con precisión de segundos.
+    cuando_no_funciona: |
+      - Solo fecha → 0.
+    ejemplo: |
+      Segundo = SECOND(Eventos[Marca])
+    resultado: >-
+      12.
+    relacionadas: [MINUTE]
+
+  - nombre: DATEDIFF
+    sesiones: [4]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Cuenta cuántos intervalos (días, meses, años...) hay entre dos fechas.
+    sintaxis: |
+      DATEDIFF(<fecha_inicio>, <fecha_fin>, <intervalo>)
+    parametros: |
+      - **intervalo**: `SECOND`, `MINUTE`, `HOUR`, `DAY`, `WEEK`, `MONTH`, `QUARTER`, `YEAR`.
+    como_funciona: >-
+      Cuenta los límites cruzados; si inicio > fin, el resultado es negativo.
+    cuando_no_funciona: |
+      - Con YEAR cuenta cambios de año, no años cumplidos: del 31/12/2024 al 01/01/2025 da 1. Para edad exacta usar YEARFRAC o INT(YEARFRAC(...)).
+    ejemplo: |
+      Días de Entrega = DATEDIFF(Ventas[Fecha], Ventas[FechaEnvio], DAY)
+    resultado: >-
+      Días entre pedido y envío.
+    relacionadas: [YEARFRAC, NETWORKDAYS, TODAY]
+
+  - nombre: EOMONTH
+    sesiones: [4]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Último día del mes, desplazado n meses.
+    sintaxis: |
+      EOMONTH(<fecha>, <meses>)
+    parametros: |
+      - **meses**: 0 = mes actual, -1 = mes anterior, 1 = siguiente.
+    como_funciona: >-
+      Útil para fechas de corte y saldos de cierre.
+    cuando_no_funciona: |
+      - Devuelve fecha con hora 00:00; comparaciones con fechas/hora pueden excluir el último día.
+    ejemplo: |
+      Fin de Mes = EOMONTH(Calendario[Fecha], 0)
+    resultado: >-
+      2025-07-31 para cualquier día de julio.
+    relacionadas: [EDATE, ENDOFMONTH]
+
+  - nombre: EDATE
+    sesiones: [4]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Misma fecha desplazada n meses.
+    sintaxis: |
+      EDATE(<fecha>, <meses>)
+    parametros: |
+      - **meses**: positivo o negativo.
+    como_funciona: >-
+      Calcula vencimientos de cuotas mensuales.
+    cuando_no_funciona: |
+      - Si el día no existe en el mes destino (31 de febrero), devuelve el último día de ese mes.
+    ejemplo: |
+      Vencimiento = EDATE(Creditos[FechaDesembolso], Creditos[PlazoMeses])
+    resultado: >-
+      Fecha de la última cuota.
+    relacionadas: [EOMONTH, DATEADD]
+
+  - nombre: DATEVALUE
+    sesiones: [4]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Columna calculada]
+    que_es: >-
+      Convierte un texto en fecha.
+    sintaxis: |
+      DATEVALUE(<texto_fecha>)
+    parametros: |
+      - **texto_fecha**: texto como "2025-07-15".
+    como_funciona: >-
+      Usa la configuración regional del archivo para interpretar el texto.
+    cuando_no_funciona: |
+      - "07/08/2025" puede leerse como 7 de agosto o 8 de julio según la región. Preferir formato ISO (aaaa-mm-dd) o convertir en Power Query.
+    ejemplo: |
+      Fecha = DATEVALUE(Ventas[FechaTexto])
+    resultado: >-
+      Columna tipo fecha.
+    relacionadas: [DATE, VALUE]
+
+  - nombre: YEARFRAC
+    sesiones: [4, 6]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Fracción de año entre dos fechas.
+    sintaxis: |
+      YEARFRAC(<fecha_inicio>, <fecha_fin> [, <base>])
+    parametros: |
+      - **base**: 0 = 30/360 US (por defecto), 1 = real/real, 2 = real/360, 3 = real/365, 4 = 30/360 europeo.
+    como_funciona: >-
+      Base de cálculos financieros (interés simple por días) y edades exactas.
+    cuando_no_funciona: |
+      - La base por defecto (30/360) no coincide con días reales; para edades usar base 1.
+    ejemplo: |
+      Edad Exacta = YEARFRAC(Clientes[FechaNacimiento], TODAY(), 1)
+    resultado: >-
+      24.37 años.
+    relacionadas: [DATEDIFF, INT]
+
+  - nombre: NETWORKDAYS
+    sesiones: [4]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Días hábiles entre dos fechas, excluyendo fines de semana y festivos opcionales.
+    sintaxis: |
+      NETWORKDAYS(<inicio>, <fin> [, <fin_de_semana> [, <festivos>]])
+    parametros: |
+      - **fin_de_semana**: 1 = sábado y domingo (por defecto), 11 = solo domingo, etc.
+      - **festivos**: tabla de una columna con fechas festivas.
+    como_funciona: >-
+      Cuenta los días laborales incluidos inicio y fin.
+    cuando_no_funciona: |
+      - Colombia tiene festivos trasladables (Ley Emiliani): hay que cargar la tabla de festivos del año, si no se cuentan como hábiles.
+    ejemplo: |
+      Días Hábiles Entrega =
+      NETWORKDAYS(Ventas[Fecha], Ventas[FechaEnvio], 1, VALUES(Festivos[Fecha]))
+    resultado: >-
+      Días hábiles reales de despacho.
+    relacionadas: [DATEDIFF, WEEKDAY]

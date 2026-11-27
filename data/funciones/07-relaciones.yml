@@ -1,0 +1,129 @@
+categoria: Relaciones
+slug: relaciones
+descripcion: >-
+  Aprovechan (o modifican) las relaciones del modelo para traer datos de otra tabla, activar relaciones
+  inactivas o cambiar la dirección del filtro.
+funciones:
+
+  - nombre: RELATED
+    sesiones: [3, 8]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Columna calculada, Iterador]
+    que_es: >-
+      Trae un valor de la tabla del lado "uno" de una relación (de la dimensión a la tabla de hechos).
+    sintaxis: |
+      RELATED(<columna>)
+    parametros: |
+      - **columna**: columna de la tabla relacionada (lado uno).
+    como_funciona: >-
+      Necesita contexto de fila: en una columna calculada de Ventas, o dentro de un iterador como SUMX(Ventas, ...).
+      Sigue la relación de muchos a uno y devuelve el valor de la fila correspondiente.
+    cuando_no_funciona: |
+      - Si no existe relación activa entre las tablas: error "la columna no existe o no tiene relación".
+      - En dirección contraria (de la dimensión hacia los hechos) no funciona: usar RELATEDTABLE.
+      - En una medida sin iterador no hay contexto de fila: error.
+    ejemplo: |
+      -- Columna en Ventas
+      Categoría = RELATED(Productos[Categoria])
+
+      -- Medida con iterador
+      Ventas a Precio Lista = SUMX(Ventas, Ventas[Cantidad] * RELATED(Productos[Precio]))
+    resultado: >-
+      La categoría en cada venta; y el valor de las ventas a precio de catálogo.
+    relacionadas: [RELATEDTABLE, LOOKUPVALUE, SUMX]
+
+  - nombre: RELATEDTABLE
+    sesiones: [3]
+    nivel: Intermedio
+    retorna: Tabla
+    uso: [Columna calculada, Iterador]
+    que_es: >-
+      Devuelve las filas relacionadas del lado "muchos" (de la dimensión hacia los hechos).
+    sintaxis: |
+      RELATEDTABLE(<tabla>)
+    parametros: |
+      - **tabla**: tabla del lado muchos.
+    como_funciona: >-
+      Equivale a CALCULATETABLE(tabla) con transición de contexto; se combina con COUNTROWS o SUMX.
+    cuando_no_funciona: |
+      - Devuelve una tabla: en una columna hay que envolverla en COUNTROWS, SUMX, etc.
+    ejemplo: |
+      -- Columna en Clientes
+      Compras del Cliente = COUNTROWS(RELATEDTABLE(Ventas))
+      Total Comprado = SUMX(RELATEDTABLE(Ventas), Ventas[Monto])
+    resultado: >-
+      Número de compras y total comprado por cada cliente.
+    relacionadas: [RELATED, COUNTROWS, CALCULATETABLE]
+
+  - nombre: USERELATIONSHIP
+    sesiones: [3, 4]
+    nivel: Avanzado
+    retorna: Modificador
+    uso: [Medida]
+    que_es: >-
+      Activa una relación inactiva solo durante un cálculo.
+    sintaxis: |
+      CALCULATE(<expresión>, USERELATIONSHIP(<columna1>, <columna2>))
+    parametros: |
+      - **columna1, columna2**: las dos columnas de la relación inactiva (línea punteada en la vista de modelo).
+    como_funciona: >-
+      Un modelo solo puede tener una relación activa entre dos tablas. Si Ventas tiene FechaPedido y FechaEnvio,
+      se activa una y la otra queda inactiva; USERELATIONSHIP la usa temporalmente.
+    cuando_no_funciona: |
+      - La relación debe existir en el modelo (aunque esté inactiva); si no existe, error.
+      - No se puede usar cuando hay seguridad a nivel de fila (RLS) definida en la tabla donde vive la medida.
+      - Solo dentro de CALCULATE / CALCULATETABLE.
+    ejemplo: |
+      Ventas por Fecha Envío =
+      CALCULATE([Ventas Totales], USERELATIONSHIP(Ventas[FechaEnvio], Calendario[Fecha]))
+    resultado: >-
+      Las ventas ubicadas en el mes en que se enviaron, no en el que se pidieron.
+    relacionadas: [CALCULATE, CROSSFILTER, TREATAS]
+
+  - nombre: CROSSFILTER
+    sesiones: [3]
+    nivel: Avanzado
+    retorna: Modificador
+    uso: [Medida]
+    que_es: >-
+      Cambia la dirección del filtro de una relación (o la desactiva) durante un cálculo.
+    sintaxis: |
+      CALCULATE(<expresión>, CROSSFILTER(<columna1>, <columna2>, <dirección>))
+    parametros: |
+      - **dirección**: `ONEWAY`, `BOTH` o `NONE`.
+    como_funciona: >-
+      Permite filtrado bidireccional solo en la medida que lo necesita, sin activarlo en todo el modelo.
+    cuando_no_funciona: |
+      - Activar BOTH puede crear ambigüedad si hay varios caminos entre tablas.
+    ejemplo: |
+      Productos Comprados por Cliente =
+      CALCULATE(DISTINCTCOUNT(Productos[IdProducto]),
+          CROSSFILTER(Ventas[IdProducto], Productos[IdProducto], BOTH))
+    resultado: >-
+      Al filtrar un cliente, cuenta solo los productos que ese cliente compró.
+    relacionadas: [USERELATIONSHIP, CALCULATE]
+
+  - nombre: TREATAS
+    sesiones: [3, 8]
+    nivel: Avanzado
+    retorna: Tabla
+    uso: [Medida]
+    que_es: >-
+      Aplica los valores de una tabla como filtro sobre columnas de otra tabla, como si existiera una relación.
+    sintaxis: |
+      TREATAS(<expresión_tabla>, <columna1> [, <columna2>, ...])
+    parametros: |
+      - **expresión_tabla**: valores a usar como filtro.
+      - **columna**: columnas destino (tantas como columnas tenga la tabla).
+    como_funciona: >-
+      Crea una "relación virtual". Útil para tablas de metas o presupuestos con distinta granularidad.
+    cuando_no_funciona: |
+      - El número de columnas debe coincidir.
+      - Si los tipos de datos no coinciden (texto vs número), no filtra nada.
+    ejemplo: |
+      Meta del Periodo =
+      CALCULATE(SUM(Metas[Meta]), TREATAS(VALUES(Calendario[AñoMes]), Metas[AñoMes]))
+    resultado: >-
+      La meta respeta el filtro de fecha aunque Metas no esté relacionada con Calendario.
+    relacionadas: [USERELATIONSHIP, LOOKUPVALUE, VALUES]

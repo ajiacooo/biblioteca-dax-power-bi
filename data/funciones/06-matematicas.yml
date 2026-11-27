@@ -1,0 +1,471 @@
+categoria: Matemáticas y trigonometría
+slug: matematicas
+descripcion: >-
+  Operaciones numéricas: división segura, redondeos, potencias, logaritmos y números aleatorios.
+funciones:
+
+  - nombre: DIVIDE
+    sesiones: [2, 3, 5, 10]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      División segura que no falla cuando el denominador es cero o vacío.
+    sintaxis: |
+      DIVIDE(<numerador>, <denominador> [, <resultado_alterno>])
+    parametros: |
+      - **resultado_alterno**: qué devolver si el denominador es 0 o BLANK (por defecto BLANK).
+    como_funciona: >-
+      Revisa el denominador antes de dividir. Es la forma recomendada de calcular porcentajes y razones.
+    cuando_no_funciona: |
+      - Si el numerador es BLANK el resultado es BLANK aunque el denominador sea válido.
+      - En columnas calculadas con millones de filas, `/` puede ser algo más rápido si se garantiza que no hay ceros.
+    ejemplo: |
+      Margen % = DIVIDE([Ventas Totales] - [Costo Total], [Ventas Totales])
+    resultado: >-
+      0.32 (32 %) o vacío si no hubo ventas.
+    relacionadas: [Operadores DAX, IFERROR]
+
+  - nombre: ROUND
+    sesiones: [2, 6]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Redondea un número a un número de decimales.
+    sintaxis: |
+      ROUND(<número>, <decimales>)
+    parametros: |
+      - **decimales**: positivo (decimales), 0 (entero) o negativo (decenas, centenas, miles).
+    como_funciona: >-
+      Redondeo aritmético (0.5 sube).
+    cuando_no_funciona: |
+      - Redondear en cada fila y luego sumar no da lo mismo que redondear el total: decidir dónde redondear.
+    ejemplo: |
+      Ventas Millones = ROUND([Ventas Totales] / 1000000, 1)
+      Precio a Miles = ROUND(Productos[Precio], -3)
+    resultado: >-
+      12.3 millones; 45678 → 46000.
+    relacionadas: [ROUNDUP, ROUNDDOWN, MROUND, INT]
+
+  - nombre: ROUNDUP
+    sesiones: []
+    nivel: Básico
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Redondea siempre hacia arriba (alejándose de cero).
+    sintaxis: |
+      ROUNDUP(<número>, <decimales>)
+    parametros: |
+      - Igual que ROUND.
+    como_funciona: >-
+      2.1 → 3 con 0 decimales.
+    cuando_no_funciona: |
+      - Con negativos "arriba" significa alejarse de cero: -2.1 → -3.
+    ejemplo: |
+      Cajas Necesarias = ROUNDUP(Ventas[Cantidad] / 12, 0)
+    resultado: >-
+      25 unidades → 3 cajas.
+    relacionadas: [ROUND, CEILING]
+
+  - nombre: ROUNDDOWN
+    sesiones: []
+    nivel: Básico
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Redondea siempre hacia abajo (hacia cero).
+    sintaxis: |
+      ROUNDDOWN(<número>, <decimales>)
+    parametros: |
+      - Igual que ROUND.
+    como_funciona: >-
+      2.9 → 2 con 0 decimales.
+    cuando_no_funciona: |
+      - Con negativos va hacia cero: -2.9 → -2.
+    ejemplo: |
+      Años Completos = ROUNDDOWN(YEARFRAC(Clientes[FechaRegistro], TODAY()), 0)
+    resultado: >-
+      Antigüedad del cliente en años cumplidos.
+    relacionadas: [ROUND, TRUNC, INT]
+
+  - nombre: MROUND
+    sesiones: []
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Redondea al múltiplo más cercano de un número.
+    sintaxis: |
+      MROUND(<número>, <múltiplo>)
+    parametros: |
+      - **múltiplo**: por ejemplo 50, 100, 0.05.
+    como_funciona: >-
+      Útil para precios "redondos" o rangos de igual tamaño.
+    cuando_no_funciona: |
+      - Número y múltiplo deben tener el mismo signo; si no, error.
+    ejemplo: |
+      Precio Comercial = MROUND(Productos[Precio], 900)
+    resultado: >-
+      45320 → 45000 (múltiplo de 900 más cercano).
+    relacionadas: [ROUND, CEILING, FLOOR]
+
+  - nombre: INT
+    sesiones: []
+    nivel: Básico
+    retorna: Escalar
+    uso: [Columna calculada]
+    que_es: >-
+      Redondea hacia abajo al entero más cercano.
+    sintaxis: |
+      INT(<número>)
+    parametros: |
+      - **número**: valor a convertir.
+    como_funciona: >-
+      3.7 → 3; -3.2 → -4 (siempre hacia abajo).
+    cuando_no_funciona: |
+      - Con negativos no es lo mismo que TRUNC.
+    ejemplo: |
+      Edad = INT(YEARFRAC(Clientes[FechaNacimiento], TODAY()))
+    resultado: >-
+      Edad en años cumplidos.
+    relacionadas: [TRUNC, ROUNDDOWN]
+
+  - nombre: TRUNC
+    sesiones: []
+    nivel: Básico
+    retorna: Escalar
+    uso: [Columna calculada]
+    que_es: >-
+      Corta los decimales sin redondear.
+    sintaxis: |
+      TRUNC(<número> [, <decimales>])
+    parametros: |
+      - **decimales**: por defecto 0.
+    como_funciona: >-
+      3.79 → 3.7 con 1 decimal; -3.2 → -3.
+    cuando_no_funciona: |
+      - No redondea: 2.999 → 2.
+    ejemplo: |
+      Tasa Truncada = TRUNC(Prestamos[Tasa], 4)
+    resultado: >-
+      0.12345 → 0.1234.
+    relacionadas: [INT, ROUNDDOWN]
+
+  - nombre: MOD
+    sesiones: [8]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Columna calculada]
+    que_es: >-
+      Devuelve el residuo de una división.
+    sintaxis: |
+      MOD(<número>, <divisor>)
+    parametros: |
+      - **divisor**: no puede ser 0.
+    como_funciona: >-
+      Sirve para pares/impares, ciclos y agrupar en bloques.
+    cuando_no_funciona: |
+      - Divisor 0 → error.
+    ejemplo: |
+      Semana Par = MOD(WEEKNUM(Calendario[Fecha]), 2) = 0
+    resultado: >-
+      VERDADERO en semanas pares.
+    relacionadas: [QUOTIENT]
+
+  - nombre: QUOTIENT
+    sesiones: []
+    nivel: Básico
+    retorna: Escalar
+    uso: [Columna calculada]
+    que_es: >-
+      Parte entera de una división.
+    sintaxis: |
+      QUOTIENT(<numerador>, <denominador>)
+    parametros: |
+      - **denominador**: distinto de cero.
+    como_funciona: >-
+      17 / 5 → 3.
+    cuando_no_funciona: |
+      - Denominador 0 → error.
+    ejemplo: |
+      Docenas = QUOTIENT(Ventas[Cantidad], 12)
+    resultado: >-
+      Docenas completas vendidas.
+    relacionadas: [MOD, INT]
+
+  - nombre: ABS
+    sesiones: [7]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Valor absoluto (sin signo).
+    sintaxis: |
+      ABS(<número>)
+    parametros: |
+      - **número**: cualquier número.
+    como_funciona: >-
+      -5 → 5. Muy usada para errores de pronóstico (MAE) y desviaciones.
+    cuando_no_funciona: |
+      - Pierde el sentido de la dirección (sobre o bajo la meta).
+    ejemplo: |
+      Error Absoluto = ABS([Ventas Totales] - [Pronóstico])
+    resultado: >-
+      Diferencia sin signo entre real y pronóstico.
+    relacionadas: [SIGN]
+
+  - nombre: SIGN
+    sesiones: []
+    nivel: Básico
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Devuelve 1 si es positivo, -1 si es negativo y 0 si es cero.
+    sintaxis: |
+      SIGN(<número>)
+    parametros: |
+      - **número**: valor a evaluar.
+    como_funciona: >-
+      Útil para colores condicionales y conteos de subidas/bajadas.
+    cuando_no_funciona: |
+      - BLANK se trata como 0.
+    ejemplo: |
+      Dirección = SIGN([Variación])
+    resultado: >-
+      1, 0 o -1.
+    relacionadas: [ABS]
+
+  - nombre: POWER
+    sesiones: [6]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Eleva un número a una potencia.
+    sintaxis: |
+      POWER(<base>, <exponente>)
+      <base> ^ <exponente>
+    parametros: |
+      - **exponente**: puede ser decimal (raíces) o negativo.
+    como_funciona: >-
+      Base de interés compuesto y tasas equivalentes.
+    cuando_no_funciona: |
+      - Base negativa con exponente decimal → error.
+    ejemplo: |
+      Tasa Mensual Equivalente = POWER(1 + [Tasa Efectiva Anual], 1 / 12) - 1
+    resultado: >-
+      12 % EA → 0.949 % mensual.
+    relacionadas: [SQRT, EXP, EFFECT]
+
+  - nombre: SQRT
+    sesiones: [7]
+    nivel: Básico
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Raíz cuadrada.
+    sintaxis: |
+      SQRT(<número>)
+    parametros: |
+      - **número**: no negativo.
+    como_funciona: >-
+      Necesaria para errores estándar y desviaciones calculadas a mano.
+    cuando_no_funciona: |
+      - Número negativo → error.
+    ejemplo: |
+      Error Estándar = DIVIDE(STDEV.S(Ventas[Monto]), SQRT(COUNTROWS(Ventas)))
+    resultado: >-
+      Error estándar del monto promedio.
+    relacionadas: [POWER, STDEV.S]
+
+  - nombre: EXP
+    sesiones: [6, 7]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Número e elevado a una potencia.
+    sintaxis: |
+      EXP(<número>)
+    parametros: |
+      - **número**: exponente.
+    como_funciona: >-
+      Capitalización continua y para deshacer logaritmos (modelos log-lineales).
+    cuando_no_funciona: |
+      - Exponentes muy grandes desbordan.
+    ejemplo: |
+      Valor Continuo = [Capital] * EXP([Tasa] * [Años])
+    resultado: >-
+      Capital con interés compuesto continuo.
+    relacionadas: [LN, POWER]
+
+  - nombre: LN
+    sesiones: [7]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Logaritmo natural.
+    sintaxis: |
+      LN(<número>)
+    parametros: |
+      - **número**: mayor que cero.
+    como_funciona: >-
+      Para log-retornos y transformar variables sesgadas (ingreso, ventas).
+    cuando_no_funciona: |
+      - Cero o negativo → error. Filtrar o sumar una constante antes.
+    ejemplo: |
+      Log Retorno = LN(DIVIDE([Precio Hoy], [Precio Ayer]))
+    resultado: >-
+      Retorno logarítmico diario.
+    relacionadas: [EXP, LOG, LOG10]
+
+  - nombre: LOG
+    sesiones: []
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Logaritmo en la base indicada.
+    sintaxis: |
+      LOG(<número> [, <base>])
+    parametros: |
+      - **base**: por defecto 10.
+    como_funciona: >-
+      Escalas logarítmicas y tiempos de duplicación (base 2).
+    cuando_no_funciona: |
+      - Número ≤ 0 → error.
+    ejemplo: |
+      Duplicaciones = LOG([Valor Final] / [Valor Inicial], 2)
+    resultado: >-
+      Cuántas veces se duplicó el valor.
+    relacionadas: [LN, LOG10]
+
+  - nombre: LOG10
+    sesiones: []
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Logaritmo en base 10.
+    sintaxis: |
+      LOG10(<número>)
+    parametros: |
+      - **número**: mayor que cero.
+    como_funciona: >-
+      Ordenes de magnitud.
+    cuando_no_funciona: |
+      - Número ≤ 0 → error.
+    ejemplo: |
+      Orden Magnitud = INT(LOG10(Ventas[Monto]))
+    resultado: >-
+      6 para montos de millones.
+    relacionadas: [LOG, LN]
+
+  - nombre: CEILING
+    sesiones: []
+    nivel: Básico
+    retorna: Escalar
+    uso: [Columna calculada]
+    que_es: >-
+      Redondea hacia arriba al múltiplo indicado.
+    sintaxis: |
+      CEILING(<número>, <múltiplo>)
+    parametros: |
+      - **múltiplo**: tamaño del escalón.
+    como_funciona: >-
+      Para rangos o "buckets" de igual ancho.
+    cuando_no_funciona: |
+      - Signos distintos entre número y múltiplo pueden dar error.
+    ejemplo: |
+      Rango Precio = CEILING(Productos[Precio], 50000)
+    resultado: >-
+      123000 → 150000 (rango "hasta 150 mil").
+    relacionadas: [FLOOR, MROUND]
+
+  - nombre: FLOOR
+    sesiones: []
+    nivel: Básico
+    retorna: Escalar
+    uso: [Columna calculada]
+    que_es: >-
+      Redondea hacia abajo al múltiplo indicado.
+    sintaxis: |
+      FLOOR(<número>, <múltiplo>)
+    parametros: |
+      - **múltiplo**: tamaño del escalón.
+    como_funciona: >-
+      Construye intervalos de histograma.
+    cuando_no_funciona: |
+      - Múltiplo 0 → error.
+    ejemplo: |
+      Grupo Edad = FLOOR(Clientes[Edad], 10)
+    resultado: >-
+      37 → 30 (grupo 30-39).
+    relacionadas: [CEILING]
+
+  - nombre: RAND
+    sesiones: [7]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Columna calculada]
+    que_es: >-
+      Número aleatorio entre 0 y 1.
+    sintaxis: |
+      RAND()
+    parametros: |
+      - No tiene parámetros.
+    como_funciona: >-
+      En columnas calculadas se genera al actualizar; sirve para muestras y simulaciones.
+    cuando_no_funciona: |
+      - Cambia en cada actualización: los resultados no se pueden reproducir.
+    ejemplo: |
+      En Muestra = RAND() < 0.1
+    resultado: >-
+      Marca aproximadamente el 10 % de filas.
+    relacionadas: [RANDBETWEEN, SAMPLE]
+
+  - nombre: RANDBETWEEN
+    sesiones: [7, 8]
+    nivel: Intermedio
+    retorna: Escalar
+    uso: [Columna calculada, Tabla calculada]
+    que_es: >-
+      Entero aleatorio entre dos valores.
+    sintaxis: |
+      RANDBETWEEN(<inferior>, <superior>)
+    parametros: |
+      - **inferior, superior**: enteros.
+    como_funciona: >-
+      Útil para generar datos de prueba.
+    cuando_no_funciona: |
+      - No reproducible entre actualizaciones.
+    ejemplo: |
+      Datos Prueba =
+      ADDCOLUMNS(GENERATESERIES(1, 100), "Venta", RANDBETWEEN(10000, 500000))
+    resultado: >-
+      100 filas con ventas aleatorias.
+    relacionadas: [RAND, GENERATESERIES]
+
+  - nombre: PI
+    sesiones: []
+    nivel: Básico
+    retorna: Escalar
+    uso: [Medida, Columna calculada]
+    que_es: >-
+      Devuelve el número π (3.14159...).
+    sintaxis: |
+      PI()
+    parametros: |
+      - No tiene parámetros.
+    como_funciona: >-
+      Para cálculos geométricos y distancias.
+    cuando_no_funciona: |
+      - Sin casos de error.
+    ejemplo: |
+      Radianes = Sedes[Latitud] * PI() / 180
+    resultado: >-
+      Latitud en radianes (para fórmula de distancia Haversine con SIN, COS, ACOS).
+    relacionadas: [RADIANS, SIN, COS]
